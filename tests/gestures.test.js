@@ -18,3 +18,9 @@ test('finger draws and a second finger turns it into zoom', () => {
   assert.deepEqual(r.route([t(1, false, true, true), t(2, false, true, true)]), { type: 'navigate' });
   assert.deepEqual(r.route([t(1, false, false, true), t(2, false, false, true)]), { type: 'none' });
 });
+test('pencil takes over from a palm that started drawing before pencil-only was on', () => {
+  const r = new GestureRouter();
+  assert.deepEqual(r.route([t(1, false, true, false)]), { type: 'down', id: 1 });
+  assert.deepEqual(r.route([t(1, false, true, true), t(2, true, true, false)]), { type: 'down', id: 2, cancel: true });
+  assert.deepEqual(r.route([t(1, false, true, true), t(2, true, true, true)]), { type: 'move', id: 2 });
+});

@@ -21,6 +21,12 @@ export class ViewTransform {
     return new ViewTransform(next, focus.x - a.x * next, focus.y - a.y * next);
   }
   pannedBy(dx, dy) { return new ViewTransform(this.scale, this.offsetX + dx, this.offsetY + dy); }
+  /** Moves the view back so at least [margin] screen pixels of the picture stay visible on each axis. */
+  clampedTo(imageW, imageH, viewW, viewH, margin) {
+    const w = imageW * this.scale, h = imageH * this.scale;
+    const clamp = (o, size, view) => Math.min(Math.max(o, Math.min(margin, size) - size), view - Math.min(margin, size));
+    return new ViewTransform(this.scale, clamp(this.offsetX, w, viewW), clamp(this.offsetY, h, viewH));
+  }
 }
 
 /** The arrow head triangle [tip, side1, side2]: 4x the width long (at least 12, at most half the arrow), 25 degrees. */

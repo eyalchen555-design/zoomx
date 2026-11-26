@@ -7,6 +7,12 @@ export class GestureRouter {
 
   /** touches: [{id, isPen, pressed, wasPressed}] → {type: none|navigate|cancelAndNavigate|down|move|up, id?} */
   route(touches) {
+    // A new Pencil touch takes over from a finger (or palm) that is drawing: the finger's mark is dropped.
+    const newPen = touches.find((t) => t.isPen && t.pressed && !t.wasPressed);
+    if (newPen && this.#drawing !== null && !this.#drawingIsPen) {
+      this.#drawing = newPen.id; this.#drawingIsPen = true; this.#navigating = false;
+      return { type: 'down', id: newPen.id, cancel: true };
+    }
     if (this.#drawing !== null) {
       const id = this.#drawing, cur = touches.find((t) => t.id === id);
       if (!cur || !cur.pressed) { this.#drawing = null; return { type: 'up', id }; }

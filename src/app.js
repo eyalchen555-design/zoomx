@@ -135,6 +135,12 @@ function paint() {
   positionSelectionActions();
 }
 
+/** Keeps part of the picture on the screen after a pan or zoom, so it cannot be lost. */
+function clampView() {
+  if (!state.view || !state.picture) return;
+  state.view = state.view.clampedTo(state.picture.width, state.picture.height, canvas.clientWidth, canvas.clientHeight, 80);
+}
+
 // ---------- Pointers ----------
 const local = (e) => { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 
@@ -167,6 +173,7 @@ function onPointer(e) {
     case 'navigate': navigate(prev); break;
     case 'cancelAndNavigate': state.ctl.cancel(); break;
     case 'down':
+      if (route.cancel) state.ctl.cancel();
       if (route.id === e.pointerId) {
         if (isPen && !state.penSeen) { state.penSeen = true; setPenOnly(true); }
         state.hover = null;
@@ -186,6 +193,7 @@ function onPointer(e) {
       break;
   }
   if (!pressed) state.pointers.delete(e.pointerId);
+  clampView();
   refreshUi();
   invalidate();
 }
@@ -213,6 +221,7 @@ canvas.addEventListener('wheel', (e) => {
   if (!state.view) return;
   e.preventDefault();
   state.view = state.view.zoomedBy(Math.exp(-e.deltaY / 300), local(e), state.minScale);
+  clampView();
   invalidate();
 }, { passive: false });
 
@@ -301,7 +310,7 @@ function askText(at) {
   const commit = () => { state.ctl.commitText(at, input.value); hideSheet(); refreshUi(); invalidate(); };
   $('textOk').onclick = commit;
   input.onkeydown = (e) => { if (e.key === 'Enter') commit(); };
-  setTimeout(() => input.focus(), 50);
+  input.focus(); // still inside the tap, so iPhone opens the keyboard
 }
 
 // ---------- Send ----------
@@ -352,7 +361,13 @@ function showSheet(html, closable = true, onClose = null) {
   const back = $('sheet');
   back.firstElementChild.innerHTML = html;
   back.hidden = false;
-  back.onclick = (e) => { if (closable && (e.target === back || e.target.closest('[data-close]'))) hideSheet(); };
+  let pressedBack = false;
+  back.onpointerdown = (e) => { pressedBack = e.target === back; };
+  back.onclick = (e) => {
+    if (!closable) return;
+    if (e.target.closest('[data-close]') || (e.target === back && pressedBack)) hideSheet();
+    pressedBack = false;
+  };
 }
 function hideSheet() { $('sheet').hidden = true; onSheetClosed?.(); onSheetClosed = null; }
 let toastTimer;
@@ -363,4 +378,9 @@ function toast(msg) {
 
 buildToolbar();
 refreshUi();
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});
+  // A new version took over: reload once while on the start page; while editing, the next start gets it.
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && $('editor').hidden) location.reload(); });
+}

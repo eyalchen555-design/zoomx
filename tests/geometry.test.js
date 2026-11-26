@@ -38,3 +38,9 @@ test('text on a large picture is hit where it is drawn', () => {
   const t = shape('text', s, { at: { x: 0, y: 100 }, text: 'hello', size: 30 });
   assert.ok(hits(t, { x: 300, y: 80 }, 4, 4320)); assert.ok(!hits(t, { x: 300, y: 80 }, 4, 1080));
 });
+test('pan keeps part of the picture on the screen', () => {
+  near(new ViewTransform(1, -5000, 0).clampedTo(1000, 1000, 400, 800, 80).offsetX, -920);
+  near(new ViewTransform(1, 5000, 0).clampedTo(1000, 1000, 400, 800, 80).offsetX, 320);
+  near(new ViewTransform(1, 0, -9000).clampedTo(1000, 1000, 400, 800, 80).offsetY, -920);
+  near(new ViewTransform(1, 10, 20).clampedTo(1000, 1000, 400, 800, 80).offsetX, 10);
+});
