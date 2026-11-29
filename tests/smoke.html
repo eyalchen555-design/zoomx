@@ -3,6 +3,7 @@
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><base href="../"><link rel="stylesheet" href="styles.css"></head><body>
 <input id="file" type="file" accept="image/*" hidden>
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+<input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
 
 <main id="start" class="screen">
   <div class="start-card">
@@ -10,7 +11,7 @@
     <h1>ZoomX</h1>
     <p id="tagline" class="tagline"></p>
     <button id="openBtn" class="primary big"></button>
-    <div class="start-more"><button id="cameraBtn" class="pill"></button></div>
+    <div class="start-more"><button id="cameraBtn" class="pill"></button><button id="pdfBtn" class="pill"></button></div>
     <p id="hint" class="hint"></p>
     <p id="install" class="hint install" hidden></p>
     <button id="aboutBtn" class="link"></button>
@@ -27,7 +28,8 @@
     <button id="clearBtn" class="icon-btn"></button>
     <button id="sendBtn" class="send-btn"></button>
   </header>
-  <div id="stage" class="stage"><canvas id="view"></canvas></div>
+  <div id="stage" class="stage"><canvas id="view"></canvas>
+    <div id="pageBar" class="page-bar" hidden><button id="prevPage" class="icon-btn"></button><span id="pageNum"></span><button id="nextPage" class="icon-btn"></button></div></div>
   <div id="selActions" class="sel-actions" hidden></div>
   <footer class="toolbar">
     <div id="tools" class="tools"></div>
@@ -45,6 +47,54 @@
 <div id="toast" class="toast" hidden></div>
 <script type="module">
 import './src/app.js';
+// PDF smoke (?pdf or ?pdfrot): builds a test PDF with pdf-lib, opens it, draws, pages, sends, and reads the result back.
+async function pdfSmoke() {
+  await new Promise((r) => { const s = document.createElement('script'); s.src = 'vendor/pdf-lib.min.js'; s.onload = r; document.head.append(s); });
+  const { PDFDocument, StandardFonts, rgb, degrees } = window.PDFLib;
+  const rot = location.search.includes('pdfrot');
+  const d = await PDFDocument.create(), f = await d.embedFont(StandardFonts.Helvetica);
+  for (let i = 1; i <= (rot ? 1 : 3); i++) {
+    const p = d.addPage([595, 842]);
+    if (rot) p.setRotation(degrees(90));
+    p.drawText(`Page ${i} of the contract`, { x: 60, y: 760, size: 28, font: f, color: rgb(0.1, 0.1, 0.3) });
+  }
+  const file = new File([await d.save()], rot ? 'rotated.pdf' : 'חוזה.pdf', { type: 'application/pdf' });
+  const dt = new DataTransfer(); dt.items.add(file);
+  window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  for (let i = 0; i < 200 && document.getElementById('editor').hidden; i++) await wait(50);
+  await wait(300);
+  const cv = $('#view'), pageNum = () => $('#pageNum').textContent, shapes = () => window.__zx.doc.shapes;
+  console.log('SMOKE pdf opened', !$('#editor').hidden, rot ? 'single' : pageNum(), JSON.stringify(window.__zx.picture()));
+  tool('rect'); if (rot) drag(cv, [[80, 320], [260, 420]], 7, 'pen'); else drag(cv, [[60, 120], [200, 220]], 7, 'pen');
+  const r = shapes()[0];
+  if (!rot) {
+    const waitPage = async (n) => { for (let i = 0; i < 100 && !pageNum().startsWith(n); i++) await wait(50); };
+    $('#nextPage').click(); await waitPage('2'); console.log('SMOKE page', pageNum(), shapes().length);
+    $('#nextPage').click(); await waitPage('3'); tool('arrow'); drag(cv, [[100, 300], [250, 400]], 7, 'pen');
+    $('#prevPage').click(); await waitPage('2'); $('#prevPage').click(); await waitPage('1');
+    console.log('SMOKE back on', pageNum(), 'shapes', shapes().length, shapes()[0] === r);
+  }
+  $('#sendBtn').click();
+  for (let i = 0; i < 200 && !document.querySelector('.sheet a[download]'); i++) await wait(50);
+  const link = document.querySelector('.sheet a[download]');
+  console.log('SMOKE sent', link?.getAttribute('download'));
+  const bytes = new Uint8Array(await (await fetch(link.href)).arrayBuffer());
+  const out = await window.pdfjsLib.getDocument({ data: bytes }).promise;
+  const page = await out.getPage(1), text = (await page.getTextContent()).items.map((x) => x.str).join(' ');
+  const vp = page.getViewport({ scale: window.__zx.picture().width / page.getViewport({ scale: 1 }).width });
+  const c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+  await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+  const px = (x, y) => [...c.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data].slice(0, 3).join(',');
+  const top = Math.min(r.a.y, r.b.y), left = Math.min(r.a.x, r.b.x);
+  console.log('SMOKE rect', JSON.stringify(r.a), JSON.stringify(r.b), 'rotate', page.rotate);
+  console.log('SMOKE result pages', out.numPages, 'text kept', text.includes('Page 1'),
+    'rect edge', px((r.a.x + r.b.x) / 2, top), 'left edge', px(left, (r.a.y + r.b.y) / 2), 'inside', px((r.a.x + r.b.x) / 2, (r.a.y + r.b.y) / 2));
+  if (!rot) {
+    const p2 = await out.getPage(2), c2 = document.createElement('canvas'); c2.width = vp.width; c2.height = vp.height;
+    await p2.render({ canvasContext: c2.getContext('2d'), viewport: p2.getViewport({ scale: vp.scale }) }).promise;
+    console.log('SMOKE page 2 at rect edge', [...c2.getContext('2d').getImageData(Math.round((r.a.x + r.b.x) / 2), Math.round(top), 1, 1).data].slice(0, 3).join(','));
+  }
+}
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function picture() {
   const c = document.createElement('canvas'); c.width = 1179; c.height = 2556;
@@ -61,6 +111,8 @@ function drag(el, pts, id = 1, type = 'touch') {
 }
 const $ = (s) => document.querySelector(s), tool = (k) => $(`[data-tool="${k}"]`).click();
 await wait(200);
+if (location.search.includes('pdf')) { await pdfSmoke(); console.log('SMOKE done'); }
+else {
 const dt = new DataTransfer(); dt.items.add(await picture());
 window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
 for (let i = 0; i < 100 && document.getElementById('editor').hidden; i++) await wait(50);
@@ -102,6 +154,7 @@ if (location.search.includes('v14')) {
   $('#sigUse').click();
   console.log('SMOKE signature', shapes().at(-1)?.kind, shapes().at(-1)?.strokes?.[0]?.length, window.__zx.selected()?.kind, !!localStorage.getItem('zoomx.signature'));
   await wait(300);
+}
 }
 console.log('SMOKE undo', !$('#undoBtn').disabled, 'selection bar', !$('#selActions').hidden);
 if (location.search.includes('textsheet')) { tool('text'); drag(cv, [[100, 200], [100, 200]], 6, 'pen'); $('#textIn').value = 'שלום Hello'; $('[data-font="display"]').click(); }

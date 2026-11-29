@@ -18,6 +18,7 @@
 <body>
 <input id="file" type="file" accept="image/*" hidden>
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
+<input id="pdfFile" type="file" accept="application/pdf,.pdf" hidden>
 
 <main id="start" class="screen">
   <div class="start-card">
@@ -25,7 +26,7 @@
     <h1>ZoomX</h1>
     <p id="tagline" class="tagline"></p>
     <button id="openBtn" class="primary big"></button>
-    <div class="start-more"><button id="cameraBtn" class="pill"></button></div>
+    <div class="start-more"><button id="cameraBtn" class="pill"></button><button id="pdfBtn" class="pill"></button></div>
     <p id="hint" class="hint"></p>
     <p id="install" class="hint install" hidden></p>
     <button id="aboutBtn" class="link"></button>
@@ -42,7 +43,8 @@
     <button id="clearBtn" class="icon-btn"></button>
     <button id="sendBtn" class="send-btn"></button>
   </header>
-  <div id="stage" class="stage"><canvas id="view"></canvas></div>
+  <div id="stage" class="stage"><canvas id="view"></canvas>
+    <div id="pageBar" class="page-bar" hidden><button id="prevPage" class="icon-btn"></button><span id="pageNum"></span><button id="nextPage" class="icon-btn"></button></div></div>
   <div id="selActions" class="sel-actions" hidden></div>
   <footer class="toolbar">
     <div id="tools" class="tools"></div>

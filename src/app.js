@@ -4,6 +4,8 @@ import { ViewTransform, scaledWidth } from './geometry.js';
 import { grips, textMeasure } from './edit.js';
 import { FONTS, fontCss, loadFont } from './fonts.js';
 import { fromDrawing, loadSignature, saveSignature } from './signature.js';
+import { isPdf, openPdf, buildPdf } from './pdf.js';
+import { baseName } from './pdfmath.js';
 import { ToolController } from './tools.js';
 import { GestureRouter } from './gestures.js';
 import { drawShapes, exportBlob } from './render.js';
@@ -19,6 +21,8 @@ const state = {
   tool: 'pen', font: 'default', colorIndex: 0, width: DEFAULT_WIDTH, penOnly: false, penSeen: false, busy: false,
   pointers: new Map(), // id -> {x, y, isPen, pressed}
   hover: null, dirty: true,
+  // An open PDF: {count, name, bytes, renderPage}; each page has its own drawing and undo; one page picture at a time.
+  pdf: null, pageDocs: [], pageIndex: 0, pageLoading: false,
 };
 
 // ---------- Start page ----------
@@ -27,6 +31,7 @@ document.documentElement.dir = isHebrew ? 'rtl' : 'ltr';
 $('tagline').textContent = t.tagline;
 $('openBtn').innerHTML = icon('gallery') + `<span>${t.open}</span>`;
 $('cameraBtn').innerHTML = icon('camera', 20) + `<span>${t.takePhoto}</span>`;
+$('pdfBtn').innerHTML = icon('pdf', 20) + `<span>${t.openPdf}</span>`;
 $('hint').textContent = t.hint;
 $('aboutBtn').innerHTML = icon('info', 18) + `<span>${t.about}</span>`;
 $('credit').textContent = t.developedBy;
@@ -36,6 +41,8 @@ if (iOS && !standalone) { $('install').textContent = t.install; $('install').hid
 
 $('openBtn').onclick = () => $('file').click();
 $('cameraBtn').onclick = () => $('camera').click();
+$('pdfBtn').onclick = () => $('pdfFile').click();
+$('pdfFile').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openPdfFile(f); };
 $('camera').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
 $('aboutBtn').onclick = () => showSheet(`
   <img src="icons/logo.png" width="72" height="72" alt="" style="margin:0 auto">
@@ -51,6 +58,7 @@ window.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTra
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
 async function openFile(file) {
+  if (isPdf(file)) return openPdfFile(file);
   if (file.type && !file.type.startsWith('image/')) return toast(t.notPicture);
   const url = URL.createObjectURL(file);
   try {
@@ -63,6 +71,7 @@ async function openFile(file) {
     const ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, size.width, size.height);
+    state.pdf = null; state.pageDocs = [];
     startEditing(c);
   } catch {
     toast(t.openFailed);
@@ -79,10 +88,41 @@ textMeasure.width = (text, font, size) => { measureCtx.font = fontCss(font, size
 // The bundled fonts are small; loading them all up front means a text never shows in the wrong font.
 Promise.all(FONTS.map(loadFont)).then(() => invalidate());
 
-function startEditing(picture) {
-  if (state.picture) state.picture.width = 0; // let the old picture go (iPhone canvas memory)
+async function openPdfFile(file) {
+  if (!isPdf(file)) return toast(t.notPdf);
+  showSheet(`<h2>${t.loadingPdf}</h2><div class="spinner"></div>`, false);
+  try {
+    const pdf = await openPdf(file), first = await pdf.renderPage(0);
+    state.pdf = pdf; state.pageDocs = Array.from({ length: pdf.count }, () => new Document()); state.pageIndex = 0;
+    hideSheet();
+    startEditing(first, state.pageDocs[0]);
+  } catch {
+    hideSheet(); toast(t.pdfOpenFailed);
+  }
+}
+
+/** Shows page [i] of the open PDF with its own drawing (the previous page's picture is let go). */
+async function goToPage(i) {
+  if (!state.pdf || i < 0 || i >= state.pdf.count || i === state.pageIndex || state.pageLoading) return;
+  state.pageLoading = true; refreshUi();
+  try {
+    const pic = await state.pdf.renderPage(i);
+    if (!state.pdf) { pic.width = 0; return; } // left the editor meanwhile
+    state.pageIndex = i;
+    startEditing(pic, state.pageDocs[i]);
+  } catch {
+    toast(t.pdfOpenFailed);
+  } finally {
+    state.pageLoading = false; refreshUi();
+  }
+}
+
+const hasDrawing = () => (state.pdf ? state.pageDocs.some((d) => d.shapes.length) : !!state.doc?.shapes.length);
+
+function startEditing(picture, doc = new Document()) {
+  if (state.picture && state.picture !== picture) state.picture.width = 0; // let the old picture go (iPhone canvas memory)
   state.picture = picture;
-  state.doc = new Document();
+  state.doc = doc;
   state.ctl = new ToolController(state.doc);
   state.ctl.imageWidth = picture.width;
   state.ctl.onTextRequested = (at) => askText(at, null);
@@ -277,6 +317,10 @@ function buildToolbar() {
   $('redoBtn').onclick = () => { if (state.doc.redo()) afterHistory(); };
   $('clearBtn').onclick = () => { state.doc.clear(); afterHistory(); };
   $('backBtn').onclick = leave;
+  $('prevPage').innerHTML = icon('back', 22); $('prevPage').title = t.previousPage; $('prevPage').setAttribute('aria-label', t.previousPage);
+  $('nextPage').innerHTML = icon('next', 22); $('nextPage').title = t.nextPage; $('nextPage').setAttribute('aria-label', t.nextPage);
+  $('prevPage').onclick = () => goToPage(state.pageIndex - 1);
+  $('nextPage').onclick = () => goToPage(state.pageIndex + 1);
   $('sendBtn').onclick = send;
   $('selActions').innerHTML =
     `<button data-act="edit" style="background:var(--sky)">${icon('edit', 20)}<span>${t.edit}</span></button>` +
@@ -316,6 +360,13 @@ function refreshUi() {
     $('clearBtn').disabled = state.doc.shapes.length === 0;
   }
   $('sendBtn').disabled = state.busy;
+  const pages = state.pdf?.count ?? 0;
+  $('pageBar').hidden = $('editor').hidden || pages < 2;
+  if (pages > 1) {
+    $('pageNum').textContent = `${state.pageIndex + 1} / ${pages}`;
+    $('prevPage').disabled = state.pageLoading || state.pageIndex === 0;
+    $('nextPage').disabled = state.pageLoading || state.pageIndex === pages - 1;
+  }
   $('selActions').hidden = !(state.tool === 'select' && state.ctl?.selected);
   $('selActions').querySelector('[data-act="edit"]').hidden = state.ctl?.selected?.kind !== 'text';
 }
@@ -440,29 +491,38 @@ function addSignature(sig) {
 }
 
 // ---------- Send ----------
-// Safari only opens the Share menu straight from a tap, so the picture is prepared first and a second tap sends it.
+// Safari only opens the Share menu straight from a tap, so the file is prepared first and a second tap sends it.
 async function send() {
   if (state.busy || !state.picture) return;
+  const pdf = state.pdf;
   state.busy = true; refreshUi();
-  showSheet(`<h2>${t.preparing}</h2><div class="spinner"></div>`, false);
+  showSheet(`<h2>${pdf ? t.preparingPdf : t.preparing}</h2><div class="spinner"></div>`, false);
   let file;
   try {
     await Promise.all(FONTS.map(loadFont));
-    const blob = await exportBlob(state.picture, state.doc.shapes);
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
-    file = new File([blob], `ZoomX-${stamp}.png`, { type: 'image/png' });
+    if (pdf) {
+      const blob = await buildPdf(pdf, state.pageDocs.map((d) => d.shapes), { index: state.pageIndex, picture: state.picture });
+      file = new File([blob], `${baseName(pdf.name)}-ZoomX.pdf`, { type: 'application/pdf' });
+    } else {
+      const blob = await exportBlob(state.picture, state.doc.shapes);
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
+      file = new File([blob], `ZoomX-${stamp}.png`, { type: 'image/png' });
+    }
   } catch {
     state.busy = false; refreshUi(); hideSheet(); toast(t.exportFailed); return;
   }
   state.busy = false; refreshUi();
   const url = URL.createObjectURL(file);
   const canShare = !!navigator.canShare?.({ files: [file] });
-  showSheet(`<h2>${t.ready}</h2>
-    <img src="${url}" alt="" style="max-height:34vh;max-width:100%;object-fit:contain;border-radius:12px;margin:0 auto;box-shadow:0 4px 16px rgba(0,0,0,.15)">
-    ${canShare ? `<p>${t.shareTip}</p>` : ''}
+  const preview = pdf
+    ? `<div class="pdf-ready">${icon('pdf', 40)}<b>${file.name}</b><span>${t.pageCount(pdf.count)}</span></div>`
+    : `<img src="${url}" alt="" style="max-height:34vh;max-width:100%;object-fit:contain;border-radius:12px;margin:0 auto;box-shadow:0 4px 16px rgba(0,0,0,.15)">`;
+  showSheet(`<h2>${pdf ? t.readyPdf : t.ready}</h2>
+    ${preview}
+    ${canShare ? `<p>${pdf ? t.shareTipPdf : t.shareTip}</p>` : ''}
     <div class="buttons">
       ${canShare ? `<button class="primary" id="shareNow">${icon('send', 20)}<span>${t.shareNow}</span></button>` : ''}
-      <a class="secondary" href="${url}" download="${file.name}">${t.download}</a>
+      <a class="secondary" href="${url}" download="${file.name}">${pdf ? t.downloadPdf : t.download}</a>
       <button class="secondary" data-close>${t.close}</button>
     </div>`, true, () => URL.revokeObjectURL(url));
   if (canShare) $('shareNow').onclick = () => navigator.share({ files: [file] }).catch(() => {});
@@ -470,7 +530,7 @@ async function send() {
 
 // ---------- Leaving ----------
 function leave() {
-  if (!state.doc?.shapes.length) return closeEditor();
+  if (!hasDrawing()) return closeEditor();
   showSheet(`<h2>${t.discardTitle}</h2><p>${t.discardText}</p>
     <div class="buttons"><button class="secondary" data-close>${t.cancel}</button><button class="danger" id="leaveOk">${t.discard}</button></div>`);
   $('leaveOk').onclick = () => { hideSheet(); closeEditor(); };
@@ -479,6 +539,8 @@ function closeEditor() {
   $('editor').hidden = true; $('start').hidden = false;
   if (state.picture) state.picture.width = 0;
   state.picture = null; state.doc = null; state.ctl = null; state.pointers.clear();
+  state.pdf = null; state.pageDocs = []; state.pageIndex = 0;
+  $('pageBar').hidden = true;
 }
 
 // ---------- Sheets and messages ----------
@@ -509,6 +571,7 @@ refreshUi();
 if (location.pathname.endsWith('/tests/smoke.html')) {
   window.__zx = {
     get doc() { return state.doc; }, selected: () => state.ctl?.selected,
+    picture: () => state.picture && { width: state.picture.width, height: state.picture.height },
     grips: () => {
       const g = grips(state.ctl.selected, state.picture.width, 1 / state.view.scale), v = (p) => state.view.toView(p);
       return { corners: g.corners.map(v), rotate: g.rotate && v(g.rotate), ends: g.ends.map(v) };
