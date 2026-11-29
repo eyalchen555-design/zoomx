@@ -5,8 +5,9 @@ const KEY = 'zoomx.signature';
 export function fromDrawing(lines, color) {
   const pts = lines.flat();
   if (!pts.length) return null;
-  const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  // A loop, not Math.min(...points): a long Pencil signature has too many points to spread.
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
   const margin = Math.max(x1 - x0, y1 - y0) * 0.04 + 1, w = x1 - x0 + 2 * margin, h = y1 - y0 + 2 * margin;
   const strokes = lines.filter((l) => l.length).map((l) => l.map((p) => ({ x: (p.x - x0 + margin) / w, y: (p.y - y0 + margin) / h })));
   return { strokes, aspect: w / h, color };

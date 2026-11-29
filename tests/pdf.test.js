@@ -11,7 +11,8 @@ globalThis.document = {
 };
 function fakeOutDoc(log) {
   const page = (i) => ({
-    getCropBox: () => ({ x: 0, y: 0, width: 595, height: 842 }), getRotation: () => ({ angle: 0 }),
+    getCropBox: () => ({ x: 0, y: 0, width: 595, height: 842 }), getMediaBox: () => ({ x: 0, y: 0, width: 595, height: 842 }),
+    getRotation: () => ({ angle: 0 }),
     drawImage: () => log.push(`draw ${i}`),
   });
   return {
@@ -35,7 +36,8 @@ async function setup(load) {
 
 test('a page with blur is sent as a picture, so the hidden text is gone; other pages keep their text', async () => {
   const { m, log } = await setup();
-  await m.buildPdf(fakePdf, [[rect], [blur]], null);
+  const blob = await m.buildPdf(fakePdf, [[rect], [blur]], null);
+  assert.equal(blob.rebuilt, false);
   assert.deepEqual(log, ['draw 0', 'remove 1', 'insert 1', 'draw 1']);
 });
 
@@ -43,6 +45,7 @@ test('a PDF pdf-lib cannot read for any reason is rebuilt from page pictures', a
   const { m, log } = await setup(async () => { throw new Error('Invalid object ref'); });
   const blob = await m.buildPdf(fakePdf, [[rect], []], null);
   assert.equal(blob.type, 'application/pdf');
+  assert.equal(blob.rebuilt, true); // the ready sheet says the copy is made of page pictures
   assert.deepEqual(log, ['add', 'draw new', 'add', 'draw new']);
 });
 

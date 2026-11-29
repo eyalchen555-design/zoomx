@@ -305,7 +305,9 @@ canvas.addEventListener('wheel', (e) => {
 function buildToolbar() {
   const hint = document.createElement('div');
   hint.id = 'rotHint'; hint.className = 'rot-hint'; hint.hidden = true; hint.textContent = t.rotRectHint;
-  $('stage').append(hint);
+  const spin = document.createElement('div');
+  spin.id = 'pageSpin'; spin.className = 'spinner page-spin'; spin.hidden = true;
+  $('stage').append(hint, spin);
   $('tools').innerHTML = TOOLS.map((k) => `<button class="tool" data-tool="${k}" title="${t[k]}" aria-label="${t[k]}">${icon(k)}</button>`).join('') +
     `<button class="tool action" data-action="signature" title="${t.signature}" aria-label="${t.signature}">${icon('signature')}</button>`;
   $('tools').onclick = (e) => {
@@ -374,6 +376,7 @@ function refreshUi() {
   }
   $('sendBtn').disabled = state.busy || state.pageLoading;
   $('rotHint').hidden = $('editor').hidden || !state.ctl?.pendingSide;
+  $('pageSpin').hidden = !state.pageLoading;
   const pages = state.pdf?.count ?? 0;
   $('pageBar').hidden = $('editor').hidden || pages < 2;
   if (pages > 1) {
@@ -457,10 +460,17 @@ function signaturePad() {
       <button class="secondary" id="sigClear">${t.clearSignature}</button></div>
     <p>${t.signatureKept}</p>
     <div class="buttons"><button class="secondary" data-close>${t.cancel}</button><button class="primary" id="sigUse" disabled>${t.addSignature}</button></div>`);
-  const c = $('sigPad'), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
-  const ctx = c.getContext('2d');
+  const c = $('sigPad'), dpr = window.devicePixelRatio || 1, ctx = c.getContext('2d');
+  let padW = 0;
+  // Sized to the pad as shown; turning the phone stretches the lines with the pad, so they stay under the finger.
+  const size = () => {
+    const r = c.getBoundingClientRect();
+    if (!r.width) return;
+    if (padW && r.width !== padW) { const k = r.width / padW; lines = lines.map((l) => l.map((p) => ({ x: p.x * k, y: p.y }))); }
+    padW = r.width; c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  };
   const redraw = () => {
+    if (!c.isConnected) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.strokeStyle = ctx.fillStyle = ink; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = 'round';
     for (const l of lines) {
@@ -482,12 +492,14 @@ function signaturePad() {
   c.onpointerup = c.onpointercancel = (e) => { if (e.pointerId === active) active = null; };
   $('inks').onclick = (e) => { const b = e.target.closest('[data-ink]'); if (b) { ink = b.dataset.ink; redraw(); } };
   $('sigClear').onclick = () => { lines = []; redraw(); };
+  const watch = new ResizeObserver(() => { if (!c.isConnected) return watch.disconnect(); size(); redraw(); });
+  watch.observe(c);
   $('sigUse').onclick = () => {
     const sig = fromDrawing(lines, ink);
     if (!sig) return;
     saveSignature(sig); hideSheet(); addSignature(sig);
   };
-  redraw();
+  size(); redraw();
 }
 
 /** Adds the signature in the middle of what is on the screen, selected so it can be moved and resized at once. */
@@ -511,12 +523,13 @@ async function send() {
   const pdf = state.pdf;
   state.busy = true; refreshUi();
   showSheet(`<h2>${pdf ? t.preparingPdf : t.preparing}</h2><div class="spinner"></div>`, false);
-  let file;
+  let file, note = '';
   try {
     await Promise.all(FONTS.map(loadFont));
     if (pdf) {
       const blob = await buildPdf(pdf, state.pageDocs.map((d) => d.shapes), { index: state.pageIndex, picture: state.picture });
       file = new File([blob], `${baseName(pdf.name)}-ZoomX.pdf`, { type: 'application/pdf' });
+      note = blob.rebuilt ? t.rebuiltNote : state.pageDocs.some((d) => d.shapes.some((x) => x.kind === 'blur')) ? t.blurNote : '';
     } else {
       const blob = await exportBlob(state.picture, state.doc.shapes);
       const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
@@ -529,7 +542,7 @@ async function send() {
   const url = URL.createObjectURL(file);
   const canShare = !!navigator.canShare?.({ files: [file] });
   const preview = pdf
-    ? `<div class="pdf-ready">${icon('pdf', 40)}<b>${file.name}</b><span>${t.pageCount(pdf.count)}</span></div>`
+    ? `<div class="pdf-ready">${icon('pdf', 40)}<b>${file.name}</b><span>${t.pageCount(pdf.count)}</span>${note ? `<span>${note}</span>` : ''}</div>`
     : `<img src="${url}" alt="" style="max-height:34vh;max-width:100%;object-fit:contain;border-radius:12px;margin:0 auto;box-shadow:0 4px 16px rgba(0,0,0,.15)">`;
   showSheet(`<h2>${pdf ? t.readyPdf : t.ready}</h2>
     ${preview}

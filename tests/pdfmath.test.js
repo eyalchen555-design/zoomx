@@ -39,3 +39,14 @@ for (const r of [0, 90, 180, 270, -90, 450]) {
     assert.deepEqual(land(pl, pl.width, 0), v.br); // its bottom-right
   });
 }
+
+import { pageBox } from '../src/pdfmath.js';
+test('Windows-style folders are dropped from the name too', () => {
+  assert.equal(baseName('C:\\Users\\me\\חוזה.pdf'), 'חוזה');
+});
+test('page box: an inverted crop box is put right and kept inside the media box', () => {
+  const media = { x: 0, y: 0, width: 600, height: 800 };
+  assert.deepEqual(pageBox({ x: 500, y: 700, width: -400, height: -600 }, media), { x: 100, y: 100, width: 400, height: 600 });
+  assert.deepEqual(pageBox({ x: -50, y: 100, width: 800, height: 800 }, media), { x: 0, y: 100, width: 600, height: 700 });
+  assert.deepEqual(pageBox({ x: 10, y: 20, width: 300, height: 400 }, media), { x: 10, y: 20, width: 300, height: 400 });
+});

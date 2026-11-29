@@ -11,8 +11,8 @@ export function pixelSize(w, h) {
 
 /** The file name without its folder and ".pdf", safe to use in a new file's name. */
 export function baseName(name) {
-  const base = name.split(/[\/]/).pop().replace(/\.pdf$/i, '');
-  const safe = base.replace(/[\/:*?"<>|\n\r]/g, '_').trim();
+  const base = name.split(/[\\/]/).pop().replace(/\.pdf$/i, '');
+  const safe = base.replace(/[\\/:*?"<>|\n\r]/g, '_').trim();
   return (safe || 'document').slice(0, 80);
 }
 
@@ -28,4 +28,13 @@ export function overlayPlacement(rotate, box) {
     case 270: return { x, y: y + h, width: h, height: w, rotate: 270 };
     default: return { x, y, width: w, height: h, rotate: 0 };
   }
+}
+
+/** The box a page is shown in, as pdf.js draws it: the crop box put right (corners in any order) and kept inside the media box. */
+export function pageBox(crop, media) {
+  const norm = (b) => ({ x0: Math.min(b.x, b.x + b.width), y0: Math.min(b.y, b.y + b.height), x1: Math.max(b.x, b.x + b.width), y1: Math.max(b.y, b.y + b.height) });
+  const c = norm(crop), m = norm(media);
+  const x0 = Math.max(c.x0, m.x0), y0 = Math.max(c.y0, m.y0), x1 = Math.min(c.x1, m.x1), y1 = Math.min(c.y1, m.y1);
+  if (x1 <= x0 || y1 <= y0) return { x: m.x0, y: m.y0, width: m.x1 - m.x0, height: m.y1 - m.y0 }; // no overlap: the media box
+  return { x: x0, y: y0, width: x1 - x0, height: y1 - y0 };
 }

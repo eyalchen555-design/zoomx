@@ -1,6 +1,6 @@
 // Opening a PDF (pdf.js draws one page at a time) and writing the marked-up copy (pdf-lib). Both libraries live in
 // vendor/ (offline) and are loaded only the first time a PDF is used.
-import { pixelSize, overlayPlacement } from './pdfmath.js';
+import { pixelSize, overlayPlacement, pageBox } from './pdfmath.js';
 import { exportOverlay } from './render.js';
 
 let libs = null;
@@ -56,7 +56,7 @@ const pngBytes = (canvas, type = 'image/png', quality) => new Promise((resolve, 
 }, type, quality));
 
 /**
- * The marked-up PDF as a Blob. [pages][i] are the shapes of page i; [current] = {index, picture} reuses the page on the
+ * The marked-up PDF as a Blob (its `rebuilt` is true when it was made from page pictures). [pages][i] are the shapes of page i; [current] = {index, picture} reuses the page on the
  * screen. The original pages are kept and the drawing is laid over each drawn page as a transparent picture, except a
  * page with blur: it becomes a picture, so the text under the blur is really gone. A PDF pdf-lib cannot read or change
  * (encrypted for editing, damaged) is rebuilt from the page pictures instead.
@@ -86,6 +86,7 @@ export async function buildPdf(pdf, pages, current) {
 
   let out = null;
   try { out = await PDFDocument.load(pdf.bytes); } catch { /* rebuilt below */ }
+  const rebuilt = !out;
   if (out) {
     for (let i = 0; i < pages.length; i++) {
       if (!pages[i].length) continue;
@@ -99,7 +100,7 @@ export async function buildPdf(pdf, pages, current) {
       try {
         pic = await picture(i); overlay = exportOverlay(pic, pages[i]);
         const img = await out.embedPng(await pngBytes(overlay));
-        const page = out.getPage(i), pl = overlayPlacement(page.getRotation().angle, page.getCropBox());
+        const page = out.getPage(i), pl = overlayPlacement(page.getRotation().angle, pageBox(page.getCropBox(), page.getMediaBox()));
         page.drawImage(img, { ...pl, rotate: degrees(pl.rotate) });
       } finally {
         if (overlay) overlay.width = overlay.height = 0;
@@ -113,5 +114,7 @@ export async function buildPdf(pdf, pages, current) {
       out.addPage([w, h]).drawImage(img, { x: 0, y: 0, width: w, height: h });
     }
   }
-  return new Blob([await out.save()], { type: 'application/pdf' });
+  const blob = new Blob([await out.save()], { type: 'application/pdf' });
+  blob.rebuilt = rebuilt; // true: every page is a picture (the file could not be changed as it was)
+  return blob;
 }

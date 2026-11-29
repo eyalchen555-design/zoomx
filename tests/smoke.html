@@ -71,6 +71,7 @@ async function pdfSmoke() {
     for (let i = 0; i < 200 && !document.querySelector('.sheet a[download]'); i++) await wait(50);
     const out = await window.pdfjsLib.getDocument({ data: new Uint8Array(await (await fetch(document.querySelector('.sheet a[download]').href)).arrayBuffer()) }).promise;
     const txt = async (n) => (await (await out.getPage(n)).getTextContent()).items.map((x) => x.str).join(' ');
+    console.log('SMOKE blur note', document.querySelector('.pdf-ready')?.textContent);
     console.log('SMOKE blur page 1 text', JSON.stringify(await txt(1)), 'page 2 text', JSON.stringify(await txt(2)), 'size', JSON.stringify((await out.getPage(1)).view));
     return;
   }
@@ -98,7 +99,8 @@ async function pdfSmoke() {
   const r = shapes()[0];
   if (!rot) {
     const waitPage = async (n) => { for (let i = 0; i < 100 && !pageNum().startsWith(n); i++) await wait(50); };
-    $('#nextPage').click(); await waitPage('2'); console.log('SMOKE page', pageNum(), shapes().length);
+    $('#nextPage').click(); const spun = !$('#pageSpin').hidden; await waitPage('2');
+    console.log('SMOKE page', pageNum(), shapes().length, 'spinner while loading', spun, 'after', !$('#pageSpin').hidden);
     $('#nextPage').click(); await waitPage('3'); tool('arrow'); drag(cv, [[100, 300], [250, 400]], 7, 'pen');
     $('#prevPage').click(); await waitPage('2'); $('#prevPage').click(); await waitPage('1');
     console.log('SMOKE back on', pageNum(), 'shapes', shapes().length, shapes()[0] === r);

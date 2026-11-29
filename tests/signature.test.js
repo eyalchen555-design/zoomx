@@ -39,3 +39,9 @@ test('blocked storage: nothing is remembered and nothing throws', () => {
   delete globalThis.localStorage;
   assert.equal(loadSignature(), null);
 });
+
+test('a very long signature does not overflow', () => {
+  const line = Array.from({ length: 300000 }, (_, i) => P(i % 500, (i * 7) % 200));
+  const s = fromDrawing([line], '#141414');
+  assert.ok(s.aspect > 0 && s.strokes[0].length === 300000);
+});
