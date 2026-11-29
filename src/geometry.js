@@ -1,4 +1,5 @@
 // Picture <-> screen mapping, arrow heads and hit testing (pure math, tested with Node).
+import { frame, rotRectCorners, textFrame } from './edit.js';
 
 export const MAX_ZOOM = 8;
 
@@ -57,9 +58,12 @@ function ellipse(p, a, b, r) {
   if (rx < 1 || ry < 1) return segment(p, a, b) <= r;
   return Math.abs(Math.hypot((p.x - cx) / rx, (p.y - cy) / ry) - 1) * Math.min(rx, ry) <= r;
 }
-function textBox(s, imageW) {
-  const size = scaledWidth(s.size, imageW), w = size * 0.6 * s.text.length;
-  return [s.at.x - w, s.at.y - size, s.at.x + w, s.at.y + size * 0.3];
+function polygon(p, c, r) { return [...c, c[0]].slice(1).some((e, i) => segment(p, c[i], e) <= r); }
+/** [p] turned back by the ellipse's turn about its center, to test against the upright ellipse. */
+function unturned(p, e) {
+  if (!e.rotation) return p;
+  const c = { x: (e.a.x + e.b.x) / 2, y: (e.a.y + e.b.y) / 2 }, cs = Math.cos(-e.rotation), sn = Math.sin(-e.rotation);
+  return { x: c.x + (p.x - c.x) * cs - (p.y - c.y) * sn, y: c.y + (p.x - c.x) * sn + (p.y - c.y) * cs };
 }
 
 /** True when [p] (picture point) is within [radius] of the shape as it is drawn on a picture [imageW] wide. */
@@ -69,10 +73,12 @@ export function hits(s, p, radius, imageW = 1080) {
     case 'stroke': return s.points.length === 1 ? dist(p, s.points[0]) <= r : s.points.slice(1).some((b, i) => segment(p, s.points[i], b) <= r);
     case 'line': case 'arrow': case 'doubleArrow': return segment(p, s.a, s.b) <= r;
     case 'rect': return outline(p, s.a, s.b, r);
-    case 'ellipse': return ellipse(p, s.a, s.b, r);
+    case 'rotRect': return polygon(p, rotRectCorners(s), r);
+    case 'ellipse': return ellipse(unturned(p, s), s.a, s.b, r);
+    case 'signature': return inside(p, s.a, s.b, radius);
     case 'highlight': case 'blur': return inside(p, s.a, s.b, r);
     case 'step': return dist(p, s.center) <= stepRadius(width) + radius;
-    case 'text': { const [l, t, rr, bb] = textBox(s, imageW); return inside(p, { x: l, y: t }, { x: rr, y: bb }, radius); }
+    case 'text': return textFrame(s, imageW).contains(p, radius);
     default: return false;
   }
 }
@@ -84,15 +90,19 @@ export function bounds(s, imageW = 1080) {
     Math.max(...pts.map((q) => q.x)) + e, Math.max(...pts.map((q) => q.y)) + e];
   switch (s.kind) {
     case 'stroke': return box(s.points, pad * 1.5);
-    case 'highlight': case 'blur': return box([s.a, s.b], 0);
+    case 'highlight': case 'blur': case 'signature': return box([s.a, s.b], 0);
+    case 'rotRect': return box(rotRectCorners(s));
+    case 'ellipse': return box(frame(s, imageW).corners());
     case 'arrow': case 'doubleArrow': return box([s.a, s.b], pad * 5);
     case 'step': return box([s.center], stepRadius(scaledWidth(s.style.width, imageW)));
-    case 'text': return textBox(s, imageW);
+    case 'text': return box(textFrame(s, imageW).corners(), 0);
     default: return box([s.a, s.b]);
   }
 }
 
 export function inBounds(s, p, imageW = 1080) {
+  const f = frame(s, imageW);
+  if (f) return f.contains(p, scaledWidth(s.style.width, imageW) / 2);
   const [l, t, r, b] = bounds(s, imageW);
   return p.x >= l && p.x <= r && p.y >= t && p.y <= b;
 }

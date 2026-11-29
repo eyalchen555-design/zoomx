@@ -5,7 +5,8 @@ export const PALETTE = ['#F0313E', '#22B14C', '#2E5BFF', '#FFD60A', '#FF8A00', '
   '#FFFFFF', '#141414', '#8B5CF6', '#14B8A6', '#8B4513', '#6B7280'];
 export const DEFAULT_WIDTH = 6, MIN_WIDTH = 2, MAX_WIDTH = 40;
 
-/** A shape: {kind, style: {color, width}, ...its points}. Kinds: stroke, highlight, line, arrow, doubleArrow, rect, ellipse, step, text, blur. */
+/** A shape: {kind, style: {color, width}, ...its points}. Kinds: stroke, highlight, line, arrow, doubleArrow, rect,
+ * rotRect {a, b, depth}, ellipse {a, b, rotation}, step, text {at, text, size, font, rotation}, blur, signature {a, b, strokes}. */
 export const shape = (kind, style, props) => ({ kind, style, ...props });
 
 /** The same shape moved by (dx, dy), as a new object. */
