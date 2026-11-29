@@ -1,3 +1,10 @@
+/* Text fonts (SIL Open Font License, see README). */
+@font-face { font-family: "Varela Round"; src: url("fonts/varela_round.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Secular One"; src: url("fonts/secular_one.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Suez One"; src: url("fonts/suez_one.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Amatic SC"; src: url("fonts/amatic_sc.ttf") format("truetype"); font-display: swap; }
+@font-face { font-family: "Karantina"; src: url("fonts/karantina.ttf") format("truetype"); font-display: swap; }
+
 :root {
   --violet: #6D4DFF; --sky: #0EA5E9; --pink: #FF3D7F; --ink: #141834; --soft: #5B6185;
   --bar: #FFFFFF; --button: #EEF0F6; --active: #4CC3E6; --back: #F2F3F8; --danger: #F0313E;

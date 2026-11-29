@@ -2,8 +2,12 @@
 // use the same code, so what is sent looks exactly like what was drawn.
 import { scaledWidth, stepRadius, arrowHead } from './geometry.js';
 import { isRtl } from './model.js';
+import { rotRectCorners } from './edit.js';
+import { fontCss } from './fonts.js';
 
 const BLUR_FACTOR = 12;
+/** A signature's line is this part of its box's height, so it looks the same at any size. */
+const SIGNATURE_WIDTH = 0.035;
 const FONT = '-apple-system, "Segoe UI", Roboto, Arial, sans-serif';
 
 export const exportSize = (w, h) => ({ width: w, height: h });
@@ -41,10 +45,15 @@ function drawShape(ctx, picture, s, alpha, noCache = false) {
     case 'arrow': arrow(ctx, s.a, s.b, w, false); break;
     case 'doubleArrow': arrow(ctx, s.a, s.b, w, true); break;
     case 'rect': { const r = rect(s.a, s.b); ctx.strokeRect(r.x, r.y, r.w, r.h); break; }
+    case 'rotRect': {
+      const c = rotRectCorners(s);
+      ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (const q of c.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke(); break;
+    }
     case 'ellipse': {
       const r = rect(s.a, s.b);
-      ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, 0, 0, Math.PI * 2); ctx.stroke(); break;
+      ctx.beginPath(); ctx.ellipse(r.x + r.w / 2, r.y + r.h / 2, r.w / 2, r.h / 2, s.rotation || 0, 0, Math.PI * 2); ctx.stroke(); break;
     }
+    case 'signature': signature(ctx, s); break;
     case 'step': step(ctx, s, w); break;
     case 'text': text(ctx, s, picture.width); break;
     case 'blur': blur(ctx, picture, s, noCache); break;
@@ -83,9 +92,24 @@ function step(ctx, s, w) {
   ctx.fillText(String(s.number), x, y + r * 0.05);
 }
 
+function signature(ctx, s) {
+  const x0 = Math.min(s.a.x, s.b.x), y0 = Math.min(s.a.y, s.b.y), w = Math.abs(s.b.x - s.a.x), h = Math.abs(s.b.y - s.a.y);
+  const at = (p) => ({ x: x0 + p.x * w, y: y0 + p.y * h });
+  ctx.lineWidth = Math.max(1, h * SIGNATURE_WIDTH);
+  for (const line of s.strokes) {
+    if (!line.length) continue;
+    const p = line.map(at);
+    if (p.length === 1) { ctx.beginPath(); ctx.arc(p[0].x, p[0].y, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); continue; }
+    ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y);
+    for (let i = 1; i < p.length - 1; i++) ctx.quadraticCurveTo(p[i].x, p[i].y, (p[i].x + p[i + 1].x) / 2, (p[i].y + p[i + 1].y) / 2);
+    ctx.lineTo(p[p.length - 1].x, p[p.length - 1].y); ctx.stroke();
+  }
+}
+
 function text(ctx, t, imageW) {
   const size = scaledWidth(t.size, imageW), rtl = isRtl(t.text);
-  ctx.font = `bold ${size}px ${FONT}`;
+  if (t.rotation) { ctx.translate(t.at.x, t.at.y); ctx.rotate(t.rotation); ctx.translate(-t.at.x, -t.at.y); }
+  ctx.font = fontCss(t.font, size);
   ctx.direction = rtl ? 'rtl' : 'ltr';
   ctx.textAlign = rtl ? 'right' : 'left';
   ctx.textBaseline = 'alphabetic';
@@ -115,6 +139,13 @@ const rect = (a, b) => ({ x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 function triangle(ctx, p) {
   ctx.beginPath(); ctx.moveTo(p[0].x, p[0].y); ctx.lineTo(p[1].x, p[1].y); ctx.lineTo(p[2].x, p[2].y); ctx.closePath(); ctx.fill();
+}
+
+/** Only the drawing (transparent elsewhere), the picture's size: laid over a PDF page. Blur areas take the picture's pixels. */
+export function exportOverlay(picture, shapes) {
+  const c = makeCanvas(picture.width, picture.height);
+  drawShapes(c.getContext('2d'), picture, shapes);
+  return c;
 }
 
 /** The marked-up picture at its full size, as a PNG. The temporary canvas is released afterwards (iPhone memory). */
