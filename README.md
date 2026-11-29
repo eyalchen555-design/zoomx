@@ -1,11 +1,16 @@
 # ZoomX for iPhone (web app)
 
-Mark up a screenshot or photo and send it on. Developed by Eyal Chen.
+Mark up a screenshot, a photo or a PDF and send it on. Developed by Eyal Chen.
+
+גרסה נוכחית: **1.4** (אותם כלים כמו ZoomX לאנדרואיד 1.4.1). כתובת: https://eyalchen555-design.github.io/zoomx/
 
 ## התקנה באייפון
 1. פותחים ב־**Safari** את כתובת האפליקציה.
 2. לוחצים **שיתוף** (הריבוע עם החץ) ← **הוספה למסך הבית** ← **הוסף**.
 3. אייקון ZoomX מופיע במסך הבית. אחרי הפעם הראשונה הוא עובד גם בלי אינטרנט.
+
+**עדכונים** מגיעים לבד: כשפותחים את ZoomX הגרסה החדשה נטענת ברקע ונכנסת לתוקף בפתיחה הבאה. אם לא — סוגרים את
+האפליקציה לגמרי ופותחים שוב. ב"אודות" רואים את מספר הגרסה.
 
 ## שימוש
 מצלמים מסך ← פותחים את ZoomX ← **פתיחת תמונה** ← מסמנים ← **שליחה** ← **שליחה / שמירה** (ווטסאפ, מייל, או "שמירת תמונה").
@@ -13,11 +18,22 @@ Mark up a screenshot or photo and send it on. Developed by Eyal Chen.
 כלים: בחירה (הזזה, העתקה, מחיקה), עט, מרקר, קו, חץ, חץ כפול, מלבן, מלבן באלכסון, אליפסה, מספרים, טקסט, טשטוש, מחק, חתימה. שתי אצבעות מזיזות ומגדילות.
 - **בחירה:** צורה שנבחרה מקבלת ידיות — בפינות משנים גודל, בידית שמעל המסגרת מסובבים (נצמד כל 45°), לקו ולחץ יש ידית בכל קצה.
 - **טקסט:** שישה סוגי כתב. נגיעה בטקסט קיים (בכלי טקסט, או נגיעה שנייה בטקסט שנבחר, או "עריכה") פותחת אותו לשינוי.
-- **מלבן באלכסון:** גוררים את הצלע הראשונה, ואז גוררים או נוגעים כדי לקבוע את הרוחב.
-- **PDF:** כל עמוד עם ציור משלו; החצים למעלה עוברים בין העמודים. **שליחה** מכינה PDF חדש (העמודים המקוריים נשמרים חדים) ← "שמירה בקבצים", ווטסאפ או מייל.
+- **מלבן באלכסון:** גוררים את הצלע הראשונה, ואז גוררים או נוגעים כדי לקבוע את הרוחב (הסבר קצר מופיע על המסך).
+- **PDF:** כל עמוד עם ציור משלו; החצים למעלה עוברים בין העמודים (עיגול מסתובב עד שהעמוד מוכן). **שליחה** מכינה PDF
+  חדש ← "שמירה בקבצים", ווטסאפ או מייל. העמודים המקוריים נשמרים חדים, חוץ מ:
+  - עמוד עם **טשטוש** — נשמר כתמונה, כדי שמה שמתחת לטשטוש באמת ייעלם (אי אפשר להעתיק אותו מהקובץ).
+  - קובץ שנעול לעריכה או פגום — כל עמודיו נשמרים כתמונות.
+  בשני המקרים חלון "ה־PDF מוכן" אומר את זה.
 - **חתימה:** חותמים פעם אחת על הלוח (שחור, כחול או אדום); החתימה נשמרת רק בטלפון הזה ונוספת בלחיצה אחת, גם לתמונות.
+  סיבוב הטלפון בזמן החתימה לא מזיז את הקו.
 באייפד עם Apple Pencil: לחץ חזק יותר נותן קו עבה יותר; אחרי הנגיעה הראשונה של העט האצבעות רק מזיזות ("עט בלבד").
 התמונות לא יוצאות מהמכשיר.
+
+## גרסאות
+- **1.4** (29.11.2026) — צילום תמונה; שישה סוגי כתב ועריכת טקסט; מלבן באלכסון; ידיות לשינוי גודל וסיבוב; פתיחת PDF,
+  ציור וחתימה על עמודיו ושליחתו; חתימה שמורה. אחרי בדיקת קוד: טשטוש ב־PDF באמת מסתיר, שליחה מחכה לעמוד שנטען,
+  קבצי PDF נסגרים ומשחררים זיכרון, קובץ פגום עדיין נשלח, עיגול טעינה בין עמודים, לוח החתימה עוקב אחרי סיבוב הטלפון.
+- **1.0** (26.11.2026) — גרסה ראשונה: פתיחת תמונה, כל כלי הסימון, בחירה, שליחה ושמירה, עבודה בלי אינטרנט.
 
 ## Phone checklist
 1. Install from Safari (Add to Home Screen); icon and name are right; opens full screen.
@@ -38,6 +54,11 @@ Mark up a screenshot or photo and send it on. Developed by Eyal Chen.
     drawing of each page stays; Send → "Save to Files": the new PDF shows the marks in place and its text is still sharp.
 15. A password-protected PDF: a message, back on the start page.
 16. Signature: sign, Add → it appears selected in the middle; resize keeps its shape; next time "Add signature" uses it.
+17. PDF with blur: Send → the ready window says the page is a picture; in the new PDF nothing under the blur can be
+    selected or copied, and the other pages' text still can.
+18. PDF: tap › and then Send at once → Send waits for the page; then it sends normally.
+19. Turn the phone while signing on the pad: the lines stay under the finger.
+20. About shows version 1.4.
 
 ## Fonts and libraries
 Text fonts in `fonts/` (Varela Round, Secular One, Suez One, Amatic SC, Karantina) come from Google Fonts under the SIL
@@ -47,5 +68,7 @@ Open Font License 1.1 (https://openfontlicense.org). `vendor/` holds pdf.js 3.11
 ## Development
 `npm test` (Node 18+). Browser check: serve the folder (`python -m http.server`) and open `/tests/smoke.html`
 (`?select&v14` draws with every tool, grips, text fonts and a signature; `?pdf` and `?pdfrot` open, page, send and read
-back a PDF). Each prints `SMOKE …` lines to the console.
+back a PDF; `?pdfblur` checks that blurred text is gone from the sent PDF; `?pdfrace` checks Send while a page loads and
+the angled-rectangle hint; `?textsheet` and `?pad` leave the text window or the signature pad open for a screenshot).
+Each prints `SMOKE …` lines to the console and `SMOKE done` at the end, so it can be run in headless Chrome.
 Bump `CACHE` in `sw.js` on every release.
