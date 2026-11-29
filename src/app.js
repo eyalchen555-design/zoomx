@@ -71,7 +71,7 @@ async function openFile(file) {
     const ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, size.width, size.height);
-    state.pdf = null; state.pageDocs = [];
+    closePdf();
     startEditing(c);
   } catch {
     toast(t.openFailed);
@@ -92,7 +92,10 @@ async function openPdfFile(file) {
   if (!isPdf(file)) return toast(t.notPdf);
   showSheet(`<h2>${t.loadingPdf}</h2><div class="spinner"></div>`, false);
   try {
-    const pdf = await openPdf(file), first = await pdf.renderPage(0);
+    const pdf = await openPdf(file);
+    let first;
+    try { first = await pdf.renderPage(0); } catch (e) { pdf.close(); throw e; }
+    closePdf();
     state.pdf = pdf; state.pageDocs = Array.from({ length: pdf.count }, () => new Document()); state.pageIndex = 0;
     hideSheet();
     startEditing(first, state.pageDocs[0]);
@@ -101,13 +104,20 @@ async function openPdfFile(file) {
   }
 }
 
+/** Puts the open PDF away: its pdf.js worker (which holds the whole file) is stopped. */
+function closePdf() {
+  state.pdf?.close();
+  state.pdf = null; state.pageDocs = []; state.pageIndex = 0;
+}
+
 /** Shows page [i] of the open PDF with its own drawing (the previous page's picture is let go). */
 async function goToPage(i) {
-  if (!state.pdf || i < 0 || i >= state.pdf.count || i === state.pageIndex || state.pageLoading) return;
+  const pdf = state.pdf;
+  if (!pdf || i < 0 || i >= pdf.count || i === state.pageIndex || state.pageLoading || state.busy) return;
   state.pageLoading = true; refreshUi();
   try {
-    const pic = await state.pdf.renderPage(i);
-    if (!state.pdf) { pic.width = 0; return; } // left the editor meanwhile
+    const pic = await pdf.renderPage(i);
+    if (state.pdf !== pdf) { pic.width = 0; return; } // left the editor or opened another file meanwhile
     state.pageIndex = i;
     startEditing(pic, state.pageDocs[i]);
   } catch {
@@ -293,6 +303,9 @@ canvas.addEventListener('wheel', (e) => {
 
 // ---------- Toolbar ----------
 function buildToolbar() {
+  const hint = document.createElement('div');
+  hint.id = 'rotHint'; hint.className = 'rot-hint'; hint.hidden = true; hint.textContent = t.rotRectHint;
+  $('stage').append(hint);
   $('tools').innerHTML = TOOLS.map((k) => `<button class="tool" data-tool="${k}" title="${t[k]}" aria-label="${t[k]}">${icon(k)}</button>`).join('') +
     `<button class="tool action" data-action="signature" title="${t.signature}" aria-label="${t.signature}">${icon('signature')}</button>`;
   $('tools').onclick = (e) => {
@@ -359,13 +372,14 @@ function refreshUi() {
     $('redoBtn').disabled = !state.doc.canRedo;
     $('clearBtn').disabled = state.doc.shapes.length === 0;
   }
-  $('sendBtn').disabled = state.busy;
+  $('sendBtn').disabled = state.busy || state.pageLoading;
+  $('rotHint').hidden = $('editor').hidden || !state.ctl?.pendingSide;
   const pages = state.pdf?.count ?? 0;
   $('pageBar').hidden = $('editor').hidden || pages < 2;
   if (pages > 1) {
     $('pageNum').textContent = `${state.pageIndex + 1} / ${pages}`;
-    $('prevPage').disabled = state.pageLoading || state.pageIndex === 0;
-    $('nextPage').disabled = state.pageLoading || state.pageIndex === pages - 1;
+    $('prevPage').disabled = state.pageLoading || state.busy || state.pageIndex === 0;
+    $('nextPage').disabled = state.pageLoading || state.busy || state.pageIndex === pages - 1;
   }
   $('selActions').hidden = !(state.tool === 'select' && state.ctl?.selected);
   $('selActions').querySelector('[data-act="edit"]').hidden = state.ctl?.selected?.kind !== 'text';
@@ -493,7 +507,7 @@ function addSignature(sig) {
 // ---------- Send ----------
 // Safari only opens the Share menu straight from a tap, so the file is prepared first and a second tap sends it.
 async function send() {
-  if (state.busy || !state.picture) return;
+  if (state.busy || state.pageLoading || !state.picture) return;
   const pdf = state.pdf;
   state.busy = true; refreshUi();
   showSheet(`<h2>${pdf ? t.preparingPdf : t.preparing}</h2><div class="spinner"></div>`, false);
@@ -539,7 +553,7 @@ function closeEditor() {
   $('editor').hidden = true; $('start').hidden = false;
   if (state.picture) state.picture.width = 0;
   state.picture = null; state.doc = null; state.ctl = null; state.pointers.clear();
-  state.pdf = null; state.pageDocs = []; state.pageIndex = 0;
+  closePdf();
   $('pageBar').hidden = true;
 }
 

@@ -65,6 +65,35 @@ async function pdfSmoke() {
   await wait(300);
   const cv = $('#view'), pageNum = () => $('#pageNum').textContent, shapes = () => window.__zx.doc.shapes;
   console.log('SMOKE pdf opened', !$('#editor').hidden, rot ? 'single' : pageNum(), JSON.stringify(window.__zx.picture()));
+  if (location.search.includes('pdfblur')) {
+    tool('blur'); drag(cv, [[20, 100], [370, 200]], 7, 'pen');
+    $('#sendBtn').click();
+    for (let i = 0; i < 200 && !document.querySelector('.sheet a[download]'); i++) await wait(50);
+    const out = await window.pdfjsLib.getDocument({ data: new Uint8Array(await (await fetch(document.querySelector('.sheet a[download]').href)).arrayBuffer()) }).promise;
+    const txt = async (n) => (await (await out.getPage(n)).getTextContent()).items.map((x) => x.str).join(' ');
+    console.log('SMOKE blur page 1 text', JSON.stringify(await txt(1)), 'page 2 text', JSON.stringify(await txt(2)), 'size', JSON.stringify((await out.getPage(1)).view));
+    return;
+  }
+  if (location.search.includes('pdfrace')) {
+    // Send tapped right after the next-page arrow, before the page arrives: the PDF is still made.
+    tool('rect'); drag(cv, [[60, 120], [200, 220]], 7, 'pen');
+    $('#nextPage').click(); for (let i = 0; i < 100 && !pageNum().startsWith('2'); i++) await wait(50);
+    drag(cv, [[60, 120], [200, 220]], 7, 'pen');
+    $('#prevPage').click(); $('#sendBtn').click();
+    const early = $('#sheet').hidden ? 'ignored' : 'started';
+    for (let i = 0; i < 100 && !pageNum().startsWith('1'); i++) await wait(50);
+    if ($('#sheet').hidden) $('#sendBtn').click();
+    console.log('SMOKE early send', early, 'toast', $('#toast').hidden ? '-' : $('#toast').textContent);
+    for (let i = 0; i < 200 && !document.querySelector('.sheet a[download]') && $('#toast').hidden; i++) await wait(50);
+    console.log('SMOKE race sent', !!document.querySelector('.sheet a[download]'), 'toast', $('#toast').hidden ? '-' : $('#toast').textContent);
+    // The angled-rectangle hint shows after the first side and goes with the second touch.
+    document.querySelector('[data-close]')?.click(); await wait(300);
+    tool('rotRect'); drag(cv, [[60, 300], [200, 300]], 7, 'pen');
+    const hint = () => !!document.getElementById('rotHint') && !document.getElementById('rotHint').hidden;
+    const shown = hint(); drag(cv, [[100, 340], [100, 360]], 7, 'pen');
+    console.log('SMOKE rotRect hint', shown, 'after width', hint());
+    return;
+  }
   tool('rect'); if (rot) drag(cv, [[80, 320], [260, 420]], 7, 'pen'); else drag(cv, [[60, 120], [200, 220]], 7, 'pen');
   const r = shapes()[0];
   if (!rot) {
