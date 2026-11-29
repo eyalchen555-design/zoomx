@@ -1,19 +1,22 @@
 // The page: start screen, editor, pointer handling, send. Logic lives in the tested modules.
-import { Document, PALETTE, DEFAULT_WIDTH, fitPixelBudget } from './model.js';
-import { ViewTransform, bounds, scaledWidth } from './geometry.js';
+import { Document, PALETTE, DEFAULT_WIDTH, fitPixelBudget, shape } from './model.js';
+import { ViewTransform, scaledWidth } from './geometry.js';
+import { grips, textMeasure } from './edit.js';
+import { FONTS, fontCss, loadFont } from './fonts.js';
+import { fromDrawing, loadSignature, saveSignature } from './signature.js';
 import { ToolController } from './tools.js';
 import { GestureRouter } from './gestures.js';
 import { drawShapes, exportBlob } from './render.js';
 import { icon } from './icons.js';
 import { t, isHebrew } from './i18n.js';
 
-export const VERSION = '1.0';
+export const VERSION = '1.4';
 const $ = (id) => document.getElementById(id);
-const TOOLS = ['select', 'pen', 'highlight', 'line', 'arrow', 'doubleArrow', 'rect', 'ellipse', 'step', 'text', 'blur', 'eraser'];
+const TOOLS = ['select', 'pen', 'highlight', 'line', 'arrow', 'doubleArrow', 'rect', 'rotRect', 'ellipse', 'step', 'text', 'blur', 'eraser'];
 
 const state = {
   picture: null, doc: null, ctl: null, view: null, minScale: 1, router: new GestureRouter(),
-  tool: 'pen', colorIndex: 0, width: DEFAULT_WIDTH, penOnly: false, penSeen: false, busy: false,
+  tool: 'pen', font: 'default', colorIndex: 0, width: DEFAULT_WIDTH, penOnly: false, penSeen: false, busy: false,
   pointers: new Map(), // id -> {x, y, isPen, pressed}
   hover: null, dirty: true,
 };
@@ -23,6 +26,7 @@ document.documentElement.lang = isHebrew ? 'he' : 'en';
 document.documentElement.dir = isHebrew ? 'rtl' : 'ltr';
 $('tagline').textContent = t.tagline;
 $('openBtn').innerHTML = icon('gallery') + `<span>${t.open}</span>`;
+$('cameraBtn').innerHTML = icon('camera', 20) + `<span>${t.takePhoto}</span>`;
 $('hint').textContent = t.hint;
 $('aboutBtn').innerHTML = icon('info', 18) + `<span>${t.about}</span>`;
 $('credit').textContent = t.developedBy;
@@ -31,6 +35,8 @@ const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 if (iOS && !standalone) { $('install').textContent = t.install; $('install').hidden = false; }
 
 $('openBtn').onclick = () => $('file').click();
+$('cameraBtn').onclick = () => $('camera').click();
+$('camera').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openFile(f); };
 $('aboutBtn').onclick = () => showSheet(`
   <img src="icons/logo.png" width="72" height="72" alt="" style="margin:0 auto">
   <h2>ZoomX</h2><p>${t.aboutText}</p>
@@ -67,6 +73,11 @@ async function openFile(file) {
 
 // ---------- Editor ----------
 const canvas = $('view'), vctx = canvas.getContext('2d');
+// Grips and hit tests use the text's real drawn width in its font.
+const measureCtx = document.createElement('canvas').getContext('2d');
+textMeasure.width = (text, font, size) => { measureCtx.font = fontCss(font, size); return measureCtx.measureText(text).width; };
+// The bundled fonts are small; loading them all up front means a text never shows in the wrong font.
+Promise.all(FONTS.map(loadFont)).then(() => invalidate());
 
 function startEditing(picture) {
   if (state.picture) state.picture.width = 0; // let the old picture go (iPhone canvas memory)
@@ -74,7 +85,8 @@ function startEditing(picture) {
   state.doc = new Document();
   state.ctl = new ToolController(state.doc);
   state.ctl.imageWidth = picture.width;
-  state.ctl.onTextRequested = askText;
+  state.ctl.onTextRequested = (at) => askText(at, null);
+  state.ctl.onTextEdit = (old) => askText(null, old);
   applyStyle();
   $('start').hidden = true; $('editor').hidden = false;
   fit();
@@ -114,17 +126,9 @@ function paint() {
   vctx.shadowColor = 'transparent';
   drawShapes(vctx, picture, state.doc.shapes, ctl.preview, ctl.erasing, ctl.hidden);
   vctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  // The picked shape (or where it is being dragged): a dashed frame.
+  // The picked shape (or where it is being dragged): a dashed frame with its grips.
   const picked = ctl.hidden ? (ctl.preview ?? ctl.selected) : ctl.selected;
-  if (picked) {
-    const [l, tp, r, b] = bounds(picked, picture.width);
-    const a = view.toView({ x: l, y: tp }), z = view.toView({ x: r, y: b }), pad = 8;
-    vctx.lineWidth = 4; vctx.strokeStyle = '#fff'; vctx.setLineDash([]);
-    vctx.strokeRect(a.x - pad, a.y - pad, z.x - a.x + 2 * pad, z.y - a.y + 2 * pad);
-    vctx.lineWidth = 2.5; vctx.strokeStyle = '#0EA5E9'; vctx.setLineDash([10, 7]);
-    vctx.strokeRect(a.x - pad, a.y - pad, z.x - a.x + 2 * pad, z.y - a.y + 2 * pad);
-    vctx.setLineDash([]);
-  }
+  if (picked && state.tool === 'select') drawGrips(picked);
   // The Pencil hovering over the screen (iPad): a dot of the pen's color and size.
   if (state.hover) {
     const r = Math.max(3, scaledWidth(state.width, picture.width) * view.scale / 2);
@@ -133,6 +137,27 @@ function paint() {
     vctx.lineWidth = 1.5; vctx.strokeStyle = '#fff'; vctx.stroke();
   }
   positionSelectionActions();
+}
+
+/** The dashed frame, the corner grips and the turn grip (or a grip on each end of a line), in screen pixels. */
+function drawGrips(s) {
+  const { view, picture } = state, g = grips(s, picture.width, 1 / view.scale);
+  const v = (p) => view.toView(p);
+  if (g.shown) {
+    const c = g.shown.corners().map(v);
+    const path = () => { vctx.beginPath(); vctx.moveTo(c[0].x, c[0].y); for (const q of c.slice(1)) vctx.lineTo(q.x, q.y); vctx.closePath(); };
+    vctx.setLineDash([]); vctx.lineWidth = 4; vctx.strokeStyle = '#fff'; path(); vctx.stroke();
+    vctx.lineWidth = 2.5; vctx.strokeStyle = '#0EA5E9'; vctx.setLineDash([10, 7]); path(); vctx.stroke(); vctx.setLineDash([]);
+    if (g.rotate) {
+      const top = v(g.shown.toWorld(0, -g.shown.h / 2)), r = v(g.rotate);
+      vctx.lineWidth = 2; vctx.strokeStyle = '#0EA5E9'; vctx.beginPath(); vctx.moveTo(top.x, top.y); vctx.lineTo(r.x, r.y); vctx.stroke();
+    }
+  }
+  for (const p of [...g.corners, ...g.ends, ...(g.rotate ? [g.rotate] : [])]) {
+    const q = v(p);
+    vctx.beginPath(); vctx.arc(q.x, q.y, 9, 0, Math.PI * 2);
+    vctx.fillStyle = '#fff'; vctx.fill(); vctx.lineWidth = 3; vctx.strokeStyle = '#0EA5E9'; vctx.stroke();
+  }
 }
 
 /** Keeps part of the picture on the screen after a pan or zoom, so it cannot be lost. */
@@ -164,6 +189,7 @@ function onPointer(e) {
     id, isPen: p.isPen, pressed: id === e.pointerId ? pressed : p.pressed, wasPressed: id === e.pointerId ? wasPressed : p.pressed,
   }));
   state.ctl.tapTolerance = 8 / state.view.scale;
+  state.ctl.dp = 1 / state.view.scale;
   state.router.penOnly = state.penOnly;
   const route = state.router.route(touches);
   const img = (p) => state.view.toImage(p);
@@ -227,8 +253,12 @@ canvas.addEventListener('wheel', (e) => {
 
 // ---------- Toolbar ----------
 function buildToolbar() {
-  $('tools').innerHTML = TOOLS.map((k) => `<button class="tool" data-tool="${k}" title="${t[k]}" aria-label="${t[k]}">${icon(k)}</button>`).join('');
-  $('tools').onclick = (e) => { const b = e.target.closest('[data-tool]'); if (b) selectTool(b.dataset.tool); };
+  $('tools').innerHTML = TOOLS.map((k) => `<button class="tool" data-tool="${k}" title="${t[k]}" aria-label="${t[k]}">${icon(k)}</button>`).join('') +
+    `<button class="tool action" data-action="signature" title="${t.signature}" aria-label="${t.signature}">${icon('signature')}</button>`;
+  $('tools').onclick = (e) => {
+    const b = e.target.closest('[data-tool], [data-action]'); if (!b) return;
+    if (b.dataset.tool) selectTool(b.dataset.tool); else askSignature();
+  };
   $('colors').innerHTML = PALETTE.map((c, i) => `<button class="color" data-i="${i}" style="background:${c}" aria-label="${c}"></button>`).join('');
   $('colors').onclick = (e) => {
     const b = e.target.closest('[data-i]'); if (!b) return;
@@ -249,10 +279,12 @@ function buildToolbar() {
   $('backBtn').onclick = leave;
   $('sendBtn').onclick = send;
   $('selActions').innerHTML =
+    `<button data-act="edit" style="background:var(--sky)">${icon('edit', 20)}<span>${t.edit}</span></button>` +
     `<button data-act="copy" style="background:var(--violet)">${icon('copy', 20)}<span>${t.copy}</span></button>` +
     `<button data-act="delete" style="background:var(--danger)">${icon('clear', 20)}<span>${t.delete}</span></button>`;
   $('selActions').onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
+    if (b.dataset.act === 'edit') { if (state.ctl.selected?.kind === 'text') askText(null, state.ctl.selected); return; }
     if (b.dataset.act === 'copy') state.ctl.copySelected(); else state.ctl.deleteSelected();
     refreshUi(); invalidate();
   };
@@ -269,7 +301,7 @@ function applyStyle() {
   state.ctl.tool = state.tool;
   state.ctl.style = { color: PALETTE[state.colorIndex], width: state.width };
 }
-function afterHistory() { state.ctl.dropStaleSelection(); refreshUi(); invalidate(); }
+function afterHistory() { state.ctl.cancelPending(); state.ctl.cancel(); state.ctl.dropStaleSelection(); refreshUi(); invalidate(); }
 
 function refreshUi() {
   for (const b of $('tools').children) b.classList.toggle('on', b.dataset.tool === state.tool);
@@ -285,6 +317,7 @@ function refreshUi() {
   }
   $('sendBtn').disabled = state.busy;
   $('selActions').hidden = !(state.tool === 'select' && state.ctl?.selected);
+  $('selActions').querySelector('[data-act="edit"]').hidden = state.ctl?.selected?.kind !== 'text';
 }
 
 function positionSelectionActions() {
@@ -303,14 +336,107 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------- Text ----------
-function askText(at) {
-  showSheet(`<input type="text" id="textIn" placeholder="${t.textHint}" dir="auto" enterkeyhint="done">
+/** The text sheet, for a new text at [at] or to change [old]: the words and one of six fonts. */
+function askText(at, old) {
+  let font = old ? (old.font || 'default') : state.font;
+  const chips = FONTS.map((f) => `<button class="font-chip" data-font="${f}" style="font:${fontCss(f, 18)}">${t.fontNames[f]}</button>`).join('');
+  showSheet(`${old ? `<h2>${t.editText}</h2>` : ''}
+    <input type="text" id="textIn" placeholder="${t.textHint}" dir="auto" enterkeyhint="done">
+    <span class="label">${t.font}</span><div class="fonts" id="fontChips">${chips}</div>
     <div class="buttons"><button class="secondary" data-close>${t.cancel}</button><button class="primary" id="textOk">${t.ok}</button></div>`);
   const input = $('textIn');
-  const commit = () => { state.ctl.commitText(at, input.value); hideSheet(); refreshUi(); invalidate(); };
+  if (old) input.value = old.text;
+  const showFont = () => {
+    input.style.font = fontCss(font, 20);
+    for (const b of $('fontChips').children) b.classList.toggle('on', b.dataset.font === font);
+  };
+  $('fontChips').onclick = (e) => { const b = e.target.closest('[data-font]'); if (!b) return; font = b.dataset.font; showFont(); input.focus(); };
+  const commit = () => {
+    state.font = font; state.ctl.font = font;
+    if (old) state.ctl.editText(old, input.value, font); else state.ctl.commitText(at, input.value, font);
+    hideSheet(); refreshUi();
+    loadFont(font).then(() => invalidate());
+  };
   $('textOk').onclick = commit;
   input.onkeydown = (e) => { if (e.key === 'Enter') commit(); };
+  showFont();
   input.focus(); // still inside the tap, so iPhone opens the keyboard
+}
+
+// ---------- Signature ----------
+const INKS = ['#141414', '#1D3FBF', '#D0202E'];
+
+/** With a saved signature: show it, add it or draw a new one; otherwise the pad. */
+function askSignature() {
+  const saved = loadSignature();
+  if (!saved) return signaturePad();
+  showSheet(`<h2>${t.signature}</h2><canvas class="sig-saved" id="sigSaved"></canvas>
+    <div class="buttons"><button class="secondary" data-close>${t.cancel}</button>
+      <button class="secondary" id="sigNew">${t.newSignature}</button><button class="primary" id="sigAdd">${t.addSignature}</button></div>`);
+  const c = $('sigSaved'), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  const ctx = c.getContext('2d'), pad = 14 * dpr;
+  let h = c.height - 2 * pad, w = h * saved.aspect;
+  if (w > c.width - 2 * pad) { w = c.width - 2 * pad; h = w / saved.aspect; }
+  const x0 = (c.width - w) / 2, y0 = (c.height - h) / 2;
+  drawShapes(ctx, c, [shape('signature', { color: saved.color, width: 6 }, { a: { x: x0, y: y0 }, b: { x: x0 + w, y: y0 + h }, strokes: saved.strokes })]);
+  $('sigNew').onclick = signaturePad;
+  $('sigAdd').onclick = () => { hideSheet(); addSignature(saved); };
+}
+
+/** The white pad: sign with a finger or the Pencil, in black, blue or red. */
+function signaturePad() {
+  let ink = INKS[0], lines = [];
+  showSheet(`<h2>${t.signature}</h2><p>${t.signHere}</p><canvas class="sig-pad" id="sigPad"></canvas>
+    <div class="sig-row" id="inks">${INKS.map((c) => `<button class="ink" data-ink="${c}" style="background:${c}" aria-label="${c}"></button>`).join('')}
+      <button class="secondary" id="sigClear">${t.clearSignature}</button></div>
+    <p>${t.signatureKept}</p>
+    <div class="buttons"><button class="secondary" data-close>${t.cancel}</button><button class="primary" id="sigUse" disabled>${t.addSignature}</button></div>`);
+  const c = $('sigPad'), r = c.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr);
+  const ctx = c.getContext('2d');
+  const redraw = () => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.strokeStyle = ctx.fillStyle = ink; ctx.lineWidth = 3; ctx.lineCap = ctx.lineJoin = 'round';
+    for (const l of lines) {
+      ctx.beginPath(); ctx.moveTo(l[0].x, l[0].y); for (const p of l) ctx.lineTo(p.x, p.y);
+      if (l.length === 1) { ctx.arc(l[0].x, l[0].y, 1.5, 0, Math.PI * 2); ctx.fill(); } else ctx.stroke();
+    }
+    $('sigUse').disabled = !lines.length;
+    for (const b of $('inks').querySelectorAll('[data-ink]')) b.classList.toggle('on', b.dataset.ink === ink);
+  };
+  let active = null;
+  const at = (e) => { const b = c.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  c.onpointerdown = (e) => { if (active !== null) return; active = e.pointerId; c.setPointerCapture?.(e.pointerId); lines.push([at(e)]); redraw(); };
+  c.onpointermove = (e) => {
+    if (e.pointerId !== active) return;
+    const events = e.getCoalescedEvents?.() || [];
+    for (const ce of events.length ? events : [e]) lines[lines.length - 1].push(at(ce));
+    redraw();
+  };
+  c.onpointerup = c.onpointercancel = (e) => { if (e.pointerId === active) active = null; };
+  $('inks').onclick = (e) => { const b = e.target.closest('[data-ink]'); if (b) { ink = b.dataset.ink; redraw(); } };
+  $('sigClear').onclick = () => { lines = []; redraw(); };
+  $('sigUse').onclick = () => {
+    const sig = fromDrawing(lines, ink);
+    if (!sig) return;
+    saveSignature(sig); hideSheet(); addSignature(sig);
+  };
+  redraw();
+}
+
+/** Adds the signature in the middle of what is on the screen, selected so it can be moved and resized at once. */
+function addSignature(sig) {
+  const { view, picture } = state;
+  if (!view || !picture) return;
+  const vw = canvas.clientWidth, vh = canvas.clientHeight, c = view.toImage({ x: vw / 2, y: vh / 2 });
+  const w = Math.min(picture.width * 0.4, (vw / view.scale) * 0.6), h = w / sig.aspect;
+  const s = shape('signature', { color: sig.color, width: state.width },
+    { a: { x: c.x - w / 2, y: c.y - h / 2 }, b: { x: c.x + w / 2, y: c.y + h / 2 }, strokes: sig.strokes });
+  state.doc.add(s);
+  selectTool('select');
+  state.ctl.selectShape(s);
+  refreshUi(); invalidate();
 }
 
 // ---------- Send ----------
@@ -321,6 +447,7 @@ async function send() {
   showSheet(`<h2>${t.preparing}</h2><div class="spinner"></div>`, false);
   let file;
   try {
+    await Promise.all(FONTS.map(loadFont));
     const blob = await exportBlob(state.picture, state.doc.shapes);
     const stamp = new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '');
     file = new File([blob], `ZoomX-${stamp}.png`, { type: 'image/png' });
@@ -378,6 +505,16 @@ function toast(msg) {
 
 buildToolbar();
 refreshUi();
+// For the browser smoke test (tests/smoke.html): read the drawing and where the grips are on the screen.
+if (location.pathname.endsWith('/tests/smoke.html')) {
+  window.__zx = {
+    get doc() { return state.doc; }, selected: () => state.ctl?.selected,
+    grips: () => {
+      const g = grips(state.ctl.selected, state.picture.width, 1 / state.view.scale), v = (p) => state.view.toView(p);
+      return { corners: g.corners.map(v), rotate: g.rotate && v(g.rotate), ends: g.ends.map(v) };
+    },
+  };
+}
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then((r) => r.update()).catch(() => {});

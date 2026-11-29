@@ -12,6 +12,14 @@ const he = {
   preparing: 'מכין את התמונה…', ready: 'התמונה מוכנה', shareNow: 'שליחה / שמירה', download: 'הורדת התמונה',
   shareTip: 'בתפריט שבא: ווטסאפ, מייל, או "שמירת תמונה" לתמונות', exportFailed: 'לא ניתן להכין את התמונה',
   discardTitle: 'לצאת מהציור?', discardText: 'מה שציירתם על התמונה הזאת יימחק.', discard: 'יציאה',
+  takePhoto: 'צילום תמונה', rotRect: 'מלבן באלכסון', edit: 'עריכה', editText: 'עריכת טקסט', font: 'סוג כתב',
+  fontNames: { default: 'רגיל', rounded: 'מעוגל', display: 'כותרת', classic: 'קלאסי', handwriting: 'כתב יד', condensed: 'צר' },
+  signature: 'חתימה', newSignature: 'חתימה חדשה', addSignature: 'הוספת החתימה', signHere: 'חתמו כאן', clearSignature: 'ניקוי',
+  signatureKept: 'החתימה נשמרת רק בטלפון הזה',
+  openPdf: 'פתיחת PDF', pdfOpenFailed: 'לא ניתן לפתוח את קובץ ה-PDF (ייתכן שהוא מוגן בסיסמה)', notPdf: 'הקובץ אינו PDF',
+  previousPage: 'העמוד הקודם', nextPage: 'העמוד הבא', loadingPdf: 'פותח את ה-PDF…', preparingPdf: 'מכין את ה-PDF…',
+  readyPdf: 'ה-PDF מוכן', shareTipPdf: 'בתפריט שבא: "שמירה בקבצים", ווטסאפ או מייל', downloadPdf: 'הורדת ה-PDF',
+  pageCount: (n) => `${n} עמודים`,
   close: 'סגירה',
 };
 const en = {
@@ -27,6 +35,14 @@ const en = {
   preparing: 'Preparing the picture…', ready: 'The picture is ready', shareNow: 'Send / Save', download: 'Download the picture',
   shareTip: 'In the menu: WhatsApp, Mail, or "Save Image" to Photos', exportFailed: 'Could not prepare the picture',
   discardTitle: 'Leave this drawing?', discardText: 'What you drew on this picture will be lost.', discard: 'Leave',
+  takePhoto: 'Take a photo', rotRect: 'Angled rectangle', edit: 'Edit', editText: 'Edit text', font: 'Font',
+  fontNames: { default: 'Regular', rounded: 'Rounded', display: 'Headline', classic: 'Classic', handwriting: 'Handwriting', condensed: 'Narrow' },
+  signature: 'Signature', newSignature: 'New signature', addSignature: 'Add signature', signHere: 'Sign here', clearSignature: 'Clear',
+  signatureKept: 'The signature is kept on this phone only',
+  openPdf: 'Open a PDF', pdfOpenFailed: 'Could not open the PDF (it may be password protected)', notPdf: 'That file is not a PDF',
+  previousPage: 'Previous page', nextPage: 'Next page', loadingPdf: 'Opening the PDF…', preparingPdf: 'Preparing the PDF…',
+  readyPdf: 'The PDF is ready', shareTipPdf: 'In the menu: "Save to Files", WhatsApp or Mail', downloadPdf: 'Download the PDF',
+  pageCount: (n) => `${n} pages`,
   close: 'Close',
 };
 

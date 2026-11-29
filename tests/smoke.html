@@ -2,6 +2,7 @@
 <!-- Browser smoke test: the real page at iPhone size; opens a picture, draws with every tool, picks a shape. Serve the repo root and open /tests/smoke.html (?select). -->
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><base href="../"><link rel="stylesheet" href="styles.css"></head><body>
 <input id="file" type="file" accept="image/*" hidden>
+<input id="camera" type="file" accept="image/*" capture="environment" hidden>
 
 <main id="start" class="screen">
   <div class="start-card">
@@ -9,6 +10,7 @@
     <h1>ZoomX</h1>
     <p id="tagline" class="tagline"></p>
     <button id="openBtn" class="primary big"></button>
+    <div class="start-more"><button id="cameraBtn" class="pill"></button></div>
     <p id="hint" class="hint"></p>
     <p id="install" class="hint install" hidden></p>
     <button id="aboutBtn" class="link"></button>
@@ -61,7 +63,8 @@ const $ = (s) => document.querySelector(s), tool = (k) => $(`[data-tool="${k}"]`
 await wait(200);
 const dt = new DataTransfer(); dt.items.add(await picture());
 window.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
-await wait(800);
+for (let i = 0; i < 100 && document.getElementById('editor').hidden; i++) await wait(50);
+await wait(300);
 const cv = $('#view');
 tool('arrow'); drag(cv, [[300, 420], [250, 330], [120, 250]]);
 tool('rect'); drag(cv, [[40, 160], [200, 210], [350, 240]]);
@@ -71,5 +74,38 @@ tool('blur'); drag(cv, [[40, 470], [300, 520]]);
 $('[data-i="0"]').click(); tool('pen'); drag(cv, [[60, 560], [120, 600], [200, 570], [280, 610]], 2, 'pen');
 if (location.search.includes('select')) { tool('select'); drag(cv, [[200, 161], [200, 161]], 3, 'pen'); }
 await wait(400);
+if (location.search.includes('v14')) {
+  window.addEventListener('error', (e) => console.log('SMOKE error', e.message));
+  const shapes = () => window.__zx?.doc?.shapes ?? [];
+  console.log('SMOKE start', document.getElementById('toast').textContent, !!window.__zx, !!window.__zx?.doc, document.getElementById('editor').hidden);
+  tool('rotRect'); drag(cv, [[60, 640], [160, 640]], 5, 'pen'); drag(cv, [[110, 660], [110, 700]], 5, 'pen');
+  console.log('SMOKE rotRect', shapes().at(-1)?.kind, Math.round(shapes().at(-1)?.depth));
+  // Select it, then drag its bottom-right grip and its turn grip.
+  tool('select'); drag(cv, [[60, 641], [60, 641]], 5, 'pen');
+  const g = window.__zx.grips();
+  console.log('SMOKE grips', g.corners.length, !!g.rotate);
+  drag(cv, [[g.corners[2].x, g.corners[2].y], [g.corners[2].x + 30, g.corners[2].y + 20]], 5, 'pen');
+  const g2 = window.__zx.grips();
+  drag(cv, [[g2.rotate.x, g2.rotate.y], [g2.rotate.x + 60, g2.rotate.y + 40]], 5, 'pen');
+  console.log('SMOKE turned', JSON.stringify(shapes().at(-1)));
+  // A text in the Handwriting font, then edit it to Classic.
+  tool('text'); drag(cv, [[200, 300], [200, 300]], 5, 'pen');
+  $('#textIn').value = 'שלום ZoomX'; $('[data-font="handwriting"]').click(); $('#textOk').click();
+  console.log('SMOKE text', shapes().at(-1)?.font);
+  drag(cv, [[195, 290], [195, 290]], 5, 'pen');
+  $('#textIn').value = 'שלום'; $('[data-font="classic"]').click(); $('#textOk').click();
+  console.log('SMOKE edited', shapes().at(-1)?.text, shapes().at(-1)?.font, shapes().length);
+  // Signature: draw on the pad and add it.
+  try { localStorage.removeItem('zoomx.signature'); } catch {}
+  $('[data-action="signature"]').click();
+  drag($('#sigPad'), [[20, 100], [60, 40], [100, 120], [160, 50], [220, 110]]);
+  $('#sigUse').click();
+  console.log('SMOKE signature', shapes().at(-1)?.kind, shapes().at(-1)?.strokes?.[0]?.length, window.__zx.selected()?.kind, !!localStorage.getItem('zoomx.signature'));
+  await wait(300);
+}
 console.log('SMOKE undo', !$('#undoBtn').disabled, 'selection bar', !$('#selActions').hidden);
+if (location.search.includes('textsheet')) { tool('text'); drag(cv, [[100, 200], [100, 200]], 6, 'pen'); $('#textIn').value = 'שלום Hello'; $('[data-font="display"]').click(); }
+if (location.search.includes('pad')) { try { localStorage.removeItem('zoomx.signature'); } catch {} $('[data-action="signature"]').click(); drag($('#sigPad'), [[20, 100], [60, 40], [100, 120], [160, 50], [220, 110]]); }
+await wait(500);
+console.log('SMOKE done');
 </script></body></html>
