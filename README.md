@@ -9,7 +9,13 @@ Mark up a screenshot or photo and send it on. Developed by Eyal Chen.
 
 ## שימוש
 מצלמים מסך ← פותחים את ZoomX ← **פתיחת תמונה** ← מסמנים ← **שליחה** ← **שליחה / שמירה** (ווטסאפ, מייל, או "שמירת תמונה").
-כלים: בחירה (הזזה, העתקה, מחיקה), עט, מרקר, קו, חץ, חץ כפול, מלבן, אליפסה, מספרים, טקסט, טשטוש, מחק. שתי אצבעות מזיזות ומגדילות.
+או: **צילום תמונה** (המצלמה של האייפון), או **פתיחת PDF** (מתוך "קבצים").
+כלים: בחירה (הזזה, העתקה, מחיקה), עט, מרקר, קו, חץ, חץ כפול, מלבן, מלבן באלכסון, אליפסה, מספרים, טקסט, טשטוש, מחק, חתימה. שתי אצבעות מזיזות ומגדילות.
+- **בחירה:** צורה שנבחרה מקבלת ידיות — בפינות משנים גודל, בידית שמעל המסגרת מסובבים (נצמד כל 45°), לקו ולחץ יש ידית בכל קצה.
+- **טקסט:** שישה סוגי כתב. נגיעה בטקסט קיים (בכלי טקסט, או נגיעה שנייה בטקסט שנבחר, או "עריכה") פותחת אותו לשינוי.
+- **מלבן באלכסון:** גוררים את הצלע הראשונה, ואז גוררים או נוגעים כדי לקבוע את הרוחב.
+- **PDF:** כל עמוד עם ציור משלו; החצים למעלה עוברים בין העמודים. **שליחה** מכינה PDF חדש (העמודים המקוריים נשמרים חדים) ← "שמירה בקבצים", ווטסאפ או מייל.
+- **חתימה:** חותמים פעם אחת על הלוח (שחור, כחול או אדום); החתימה נשמרת רק בטלפון הזה ונוספת בלחיצה אחת, גם לתמונות.
 באייפד עם Apple Pencil: לחץ חזק יותר נותן קו עבה יותר; אחרי הנגיעה הראשונה של העט האצבעות רק מזיזות ("עט בלבד").
 התמונות לא יוצאות מהמכשיר.
 
@@ -23,7 +29,23 @@ Mark up a screenshot or photo and send it on. Developed by Eyal Chen.
 7. Send → Ready → Send/Save → WhatsApp and "Save Image" work at full size.
 8. Airplane mode: the app still opens and works.
 9. iPad + Pencil: pressure width; palm on screen does not draw.
+10. Take a photo: the camera opens; "Use Photo" opens it in the editor, upright.
+11. Text: pick each of the six fonts (Hebrew and English look right); tap the text again → it opens for editing; change the
+    font; empty text removes it.
+12. Angled rectangle: drag a side, then tap → the rectangle; switching tool before the second tap drops the side.
+13. Select a rectangle: corner grip resizes (opposite corner stays), turn grip turns and snaps square; an arrow has end grips.
+14. Open a PDF from Files (a multi-page contract, and a scanned one in landscape): the page bar moves between pages, the
+    drawing of each page stays; Send → "Save to Files": the new PDF shows the marks in place and its text is still sharp.
+15. A password-protected PDF: a message, back on the start page.
+16. Signature: sign, Add → it appears selected in the middle; resize keeps its shape; next time "Add signature" uses it.
+
+## Fonts and libraries
+Text fonts in `fonts/` (Varela Round, Secular One, Suez One, Amatic SC, Karantina) come from Google Fonts under the SIL
+Open Font License 1.1 (https://openfontlicense.org). `vendor/` holds pdf.js 3.11.174 (Apache-2.0) and pdf-lib 1.17.1
+(MIT), unchanged, with their licenses.
 
 ## Development
-`npm test` (Node 18+). Browser check: serve the folder (`python -m http.server`) and open `/tests/smoke.html`.
+`npm test` (Node 18+). Browser check: serve the folder (`python -m http.server`) and open `/tests/smoke.html`
+(`?select&v14` draws with every tool, grips, text fonts and a signature; `?pdf` and `?pdfrot` open, page, send and read
+back a PDF). Each prints `SMOKE …` lines to the console.
 Bump `CACHE` in `sw.js` on every release.

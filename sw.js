@@ -1,8 +1,11 @@
 // Keeps ZoomX working without internet: the app's own files are served from the cache, refreshed in the background.
 // Change the version on every release.
-const CACHE = 'zoomx-v2';
+const CACHE = 'zoomx-v3';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'src/app.js', 'src/model.js', 'src/geometry.js',
-  'src/tools.js', 'src/gestures.js', 'src/render.js', 'src/icons.js', 'src/i18n.js',
+  'src/tools.js', 'src/gestures.js', 'src/render.js', 'src/icons.js', 'src/i18n.js', 'src/edit.js', 'src/fonts.js',
+  'src/signature.js', 'src/pdf.js', 'src/pdfmath.js',
+  'fonts/varela_round.ttf', 'fonts/secular_one.ttf', 'fonts/suez_one.ttf', 'fonts/amatic_sc.ttf', 'fonts/karantina.ttf',
+  'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/pdf-lib.min.js',
   'icons/logo.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
