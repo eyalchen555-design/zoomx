@@ -28,6 +28,8 @@ const PATHS = {
   camera: 'M3,8 L7,8 L9,5 L15,5 L17,8 L21,8 L21,19 L3,19 Z M12,10 A3,3 0 1 0 12,16 A3,3 0 1 0 12,10 Z',
   edit: 'M4,20 L8,19 L19,8 L16,5 L5,16 Z M13,20 L20,20',
   pencil: 'M5,19 L7,13 L16,4 L20,8 L11,17 Z M14,6 L18,10 M5,19 L3,21',
+  plus: 'M12,5 L12,19 M5,12 L19,12',
+  minus: 'M5,12 L19,12',
 };
 
 export function icon(name, size = 24) {

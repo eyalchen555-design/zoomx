@@ -76,6 +76,7 @@ input[type=range] { flex: 1; accent-color: var(--violet); min-width: 60px; }
 .sel-actions { position: absolute; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px;
   background: var(--bar); border-radius: 999px; padding: 6px 8px; box-shadow: 0 8px 22px rgba(20,24,52,.2); }
 .sel-actions button { color: #fff; font-weight: 700; border-radius: 999px; padding: 10px 16px; display: inline-flex; align-items: center; gap: 8px; }
+.sel-actions button.round { padding: 10px; }
 
 /* Sheets and toast */
 .sheet-back { position: fixed; inset: 0; background: rgba(10,12,30,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
@@ -121,3 +122,12 @@ input[type=range] { flex: 1; accent-color: var(--violet); min-width: 60px; }
 .rot-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 2; max-width: calc(100% - 32px);
   background: var(--ink); color: var(--back); border-radius: 999px; padding: 9px 16px; font-size: 14px; text-align: center; pointer-events: none; }
 .page-spin { position: absolute; left: 50%; top: 50%; margin: -21px 0 0 -21px; z-index: 2; }
+
+/* A phone with a text picked: five buttons in the bar, so Copy and Delete show only their icon. */
+@media (max-width: 480px) {
+  .sel-actions { gap: 6px; padding: 6px; }
+  .sel-actions:has([data-act="edit"]:not([hidden])) [data-act="copy"] span,
+  .sel-actions:has([data-act="edit"]:not([hidden])) [data-act="delete"] span { display: none; }
+  .sel-actions:has([data-act="edit"]:not([hidden])) [data-act="copy"],
+  .sel-actions:has([data-act="edit"]:not([hidden])) [data-act="delete"] { padding: 10px; }
+}

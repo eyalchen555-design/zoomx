@@ -187,6 +187,22 @@ if (location.search.includes('v14')) {
   await wait(300);
 }
 }
+if (location.search.includes('scale')) {
+  // Bigger / smaller (+ and -) on a step number and on a text; the selection bar must fit the phone.
+  const cv = $('#view'), shapes = () => window.__zx.doc.shapes, bar = () => $('#selActions').getBoundingClientRect();
+  tool('select'); drag(cv, [[330, 320], [330, 320]], 4, 'pen');
+  const n = window.__zx.selected(), w0 = n?.style.width;
+  $('[data-act="bigger"]').click(); $('[data-act="bigger"]').click(); const w1 = window.__zx.selected().style.width;
+  $('[data-act="smaller"]').click();
+  console.log('SMOKE step', n?.kind, w0, '-> ++', w1, '-> -', window.__zx.selected().style.width, 'undo steps', shapes().includes(window.__zx.selected()));
+  console.log('SMOKE bar step', Math.round(bar().left), Math.round(bar().right), 'screen', innerWidth);
+  tool('text'); drag(cv, [[60, 300], [60, 300]], 4, 'pen'); $('#textIn').value = 'Hello'; $('#textOk').click();
+  tool('select'); drag(cv, [[70, 290], [70, 290]], 4, 'pen');
+  console.log('SMOKE text', window.__zx.selected()?.kind, 'bar', Math.round(bar().left), Math.round(bar().right), 'screen', innerWidth, 'edit shown', !$('[data-act="edit"]').hidden);
+  tool('select'); drag(cv, [[210, 335], [210, 335]], 4, 'pen');
+  console.log('SMOKE arrow', window.__zx.selected()?.kind, '+ hidden', $('[data-act="bigger"]').hidden);
+  if (!location.search.includes('arrowsel')) { tool('select'); drag(cv, [[60, 300], [60, 300]], 4, 'pen'); }
+}
 console.log('SMOKE undo', !$('#undoBtn').disabled, 'selection bar', !$('#selActions').hidden);
 if (location.search.includes('textsheet')) { tool('text'); drag(cv, [[100, 200], [100, 200]], 6, 'pen'); $('#textIn').value = 'שלום Hello'; $('[data-font="display"]').click(); }
 if (location.search.includes('pad')) { try { localStorage.removeItem('zoomx.signature'); } catch {} $('[data-action="signature"]').click(); drag($('#sigPad'), [[20, 100], [60, 40], [100, 120], [160, 50], [220, 110]]); }

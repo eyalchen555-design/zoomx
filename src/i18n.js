@@ -21,7 +21,7 @@ const he = {
   readyPdf: 'ה-PDF מוכן', shareTipPdf: 'בתפריט שבא: "שמירה בקבצים", ווטסאפ או מייל', downloadPdf: 'הורדת ה-PDF',
   pageCount: (n) => `${n} עמודים`,
   rebuiltNote: 'אי אפשר היה לשנות את הקובץ כמו שהוא, ולכן כל עמוד נשמר כתמונה', blurNote: 'עמוד עם טשטוש נשמר כתמונה, כדי שמה שמתחת לטשטוש באמת ייעלם',
-  close: 'סגירה',
+  close: 'סגירה', bigger: 'הגדלה', smaller: 'הקטנה',
 };
 const en = {
   tagline: 'Mark up the screen and send it on', open: 'Open picture',
@@ -45,7 +45,7 @@ const en = {
   readyPdf: 'The PDF is ready', shareTipPdf: 'In the menu: "Save to Files", WhatsApp or Mail', downloadPdf: 'Download the PDF',
   pageCount: (n) => `${n} pages`,
   rebuiltNote: 'This file could not be changed as it was, so every page is saved as a picture', blurNote: 'A page with blur is saved as a picture, so what is under the blur is really gone',
-  close: 'Close',
+  close: 'Close', bigger: 'Bigger', smaller: 'Smaller',
 };
 
 const lang = (navigator.languages?.[0] || navigator.language || 'en').toLowerCase();

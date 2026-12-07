@@ -12,7 +12,7 @@ import { drawShapes, exportBlob } from './render.js';
 import { icon } from './icons.js';
 import { t, isHebrew } from './i18n.js';
 
-export const VERSION = '1.4';
+export const VERSION = '1.5';
 const $ = (id) => document.getElementById(id);
 const TOOLS = ['select', 'pen', 'highlight', 'line', 'arrow', 'doubleArrow', 'rect', 'rotRect', 'ellipse', 'step', 'text', 'blur', 'eraser'];
 
@@ -339,11 +339,14 @@ function buildToolbar() {
   $('sendBtn').onclick = send;
   $('selActions').innerHTML =
     `<button data-act="edit" style="background:var(--sky)">${icon('edit', 20)}<span>${t.edit}</span></button>` +
+    `<button data-act="smaller" class="round" style="background:var(--soft)" title="${t.smaller}" aria-label="${t.smaller}">${icon('minus', 22)}</button>` +
+    `<button data-act="bigger" class="round" style="background:var(--soft)" title="${t.bigger}" aria-label="${t.bigger}">${icon('plus', 22)}</button>` +
     `<button data-act="copy" style="background:var(--violet)">${icon('copy', 20)}<span>${t.copy}</span></button>` +
     `<button data-act="delete" style="background:var(--danger)">${icon('clear', 20)}<span>${t.delete}</span></button>`;
   $('selActions').onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     if (b.dataset.act === 'edit') { if (state.ctl.selected?.kind === 'text') askText(null, state.ctl.selected); return; }
+    if (b.dataset.act === 'bigger' || b.dataset.act === 'smaller') return scaleSelected(b.dataset.act === 'bigger' ? 1.2 : 1 / 1.2);
     if (b.dataset.act === 'copy') state.ctl.copySelected(); else state.ctl.deleteSelected();
     refreshUi(); invalidate();
   };
@@ -353,6 +356,12 @@ function selectTool(k) {
   state.tool = k;
   if (k !== 'select') state.ctl?.deselect();
   applyStyle(); refreshUi(); invalidate();
+}
+/** The selected shape a step bigger or smaller (the + and - buttons, or + and - on a keyboard). */
+function scaleSelected(k) {
+  if (state.tool !== 'select' || !state.ctl?.selected) return;
+  state.ctl.scaleSelected(k);
+  refreshUi(); invalidate();
 }
 function setPenOnly(on) { state.penOnly = on; refreshUi(); }
 function applyStyle() {
@@ -386,6 +395,7 @@ function refreshUi() {
   }
   $('selActions').hidden = !(state.tool === 'select' && state.ctl?.selected);
   $('selActions').querySelector('[data-act="edit"]').hidden = state.ctl?.selected?.kind !== 'text';
+  for (const act of ['bigger', 'smaller']) $('selActions').querySelector(`[data-act="${act}"]`).hidden = !state.ctl?.canScaleSelected;
 }
 
 function positionSelectionActions() {
@@ -394,13 +404,15 @@ function positionSelectionActions() {
   bar.style.bottom = `${$('editor').getBoundingClientRect().bottom - $('stage').getBoundingClientRect().bottom + 14}px`;
 }
 
-// Desktop keys: Ctrl+Z / Ctrl+Y, Delete for the picked shape.
+// Desktop keys: Ctrl+Z / Ctrl+Y, Delete for the picked shape, + / - to make it bigger or smaller.
 window.addEventListener('keydown', (e) => {
   if ($('editor').hidden || !$('sheet').hidden) return;
   const k = e.key.toLowerCase();
   if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); (e.shiftKey ? state.doc.redo() : state.doc.undo()) && afterHistory(); }
   else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); state.doc.redo() && afterHistory(); }
   else if ((k === 'delete' || k === 'backspace') && state.ctl.selected) { state.ctl.deleteSelected(); refreshUi(); invalidate(); }
+  else if (!e.ctrlKey && !e.metaKey && (e.code === 'Equal' || e.code === 'NumpadAdd')) scaleSelected(1.2);
+  else if (!e.ctrlKey && !e.metaKey && (e.code === 'Minus' || e.code === 'NumpadSubtract')) scaleSelected(1 / 1.2);
 });
 
 // ---------- Text ----------

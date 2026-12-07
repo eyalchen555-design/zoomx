@@ -2,7 +2,7 @@
 
 Mark up a screenshot, a photo or a PDF and send it on. Developed by Eyal Chen.
 
-גרסה נוכחית: **1.4** (אותם כלים כמו ZoomX לאנדרואיד 1.4.1). כתובת: https://eyalchen555-design.github.io/zoomx/
+גרסה נוכחית: **1.5** (אותם כלים כמו ZoomX לאנדרואיד 1.4.1, ועוד הגדלה/הקטנה בבחירה). כתובת: https://eyalchen555-design.github.io/zoomx/
 
 ## התקנה באייפון
 1. פותחים ב־**Safari** את כתובת האפליקציה.
@@ -30,6 +30,8 @@ Mark up a screenshot, a photo or a PDF and send it on. Developed by Eyal Chen.
 התמונות לא יוצאות מהמכשיר.
 
 ## גרסאות
+- **1.5** (7.12.2026) — הגדלה והקטנה של צורה שנבחרה (מספרים, טקסט, חתימה, מלבן…): כפתורי ＋ ו־－ בסרגל הבחירה.
+  סביב צורה קטנה המסגרת רחבה יותר, כך שהידיות לא מסתירות אותה ואפשר לגרור אותה עצמה כדי להזיז.
 - **1.4** (29.11.2026) — צילום תמונה; שישה סוגי כתב ועריכת טקסט; מלבן באלכסון; ידיות לשינוי גודל וסיבוב; פתיחת PDF,
   ציור וחתימה על עמודיו ושליחתו; חתימה שמורה. אחרי בדיקת קוד: טשטוש ב־PDF באמת מסתיר, שליחה מחכה לעמוד שנטען,
   קבצי PDF נסגרים ומשחררים זיכרון, קובץ פגום עדיין נשלח, עיגול טעינה בין עמודים, לוח החתימה עוקב אחרי סיבוב הטלפון.
@@ -58,7 +60,9 @@ Mark up a screenshot, a photo or a PDF and send it on. Developed by Eyal Chen.
     selected or copied, and the other pages' text still can.
 18. PDF: tap › and then Send at once → Send waits for the page; then it sends normally.
 19. Turn the phone while signing on the pad: the lines stay under the finger.
-20. About shows version 1.4.
+20. About shows version 1.5.
+21. Select a step number: ＋/－ make it bigger/smaller, Undo brings the old size back; its grips stand clear of it.
+    Select a text: the bar (Edit, ＋, －, Copy, Delete) fits the screen.
 
 ## Fonts and libraries
 Text fonts in `fonts/` (Varela Round, Secular One, Suez One, Amatic SC, Karantina) come from Google Fonts under the SIL
@@ -69,6 +73,6 @@ Open Font License 1.1 (https://openfontlicense.org). `vendor/` holds pdf.js 3.11
 `npm test` (Node 18+). Browser check: serve the folder (`python -m http.server`) and open `/tests/smoke.html`
 (`?select&v14` draws with every tool, grips, text fonts and a signature; `?pdf` and `?pdfrot` open, page, send and read
 back a PDF; `?pdfblur` checks that blurred text is gone from the sent PDF; `?pdfrace` checks Send while a page loads and
-the angled-rectangle hint; `?textsheet` and `?pad` leave the text window or the signature pad open for a screenshot).
+the angled-rectangle hint; `?scale` checks ＋/－ and that the selection bar fits; `?textsheet` and `?pad` leave the text window or the signature pad open for a screenshot).
 Each prints `SMOKE …` lines to the console and `SMOKE done` at the end, so it can be run in headless Chrome.
 Bump `CACHE` in `sw.js` on every release.
