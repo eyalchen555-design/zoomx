@@ -1,6 +1,6 @@
 // Keeps ZoomX working without internet: the app's own files are served from the cache, refreshed in the background.
 // Change the version on every release.
-const CACHE = 'zoomx-v5';
+const CACHE = 'zoomx-v6';
 const FILES = ['./', 'index.html', 'styles.css', 'manifest.webmanifest', 'src/app.js', 'src/model.js', 'src/geometry.js',
   'src/tools.js', 'src/gestures.js', 'src/render.js', 'src/icons.js', 'src/i18n.js', 'src/edit.js', 'src/fonts.js',
   'src/signature.js', 'src/pdf.js', 'src/pdfmath.js',

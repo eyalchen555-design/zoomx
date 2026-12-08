@@ -12,7 +12,7 @@ import { drawShapes, exportBlob } from './render.js';
 import { icon } from './icons.js';
 import { t, isHebrew } from './i18n.js';
 
-export const VERSION = '1.5';
+export const VERSION = '1.6';
 const $ = (id) => document.getElementById(id);
 const TOOLS = ['select', 'pen', 'highlight', 'line', 'arrow', 'doubleArrow', 'rect', 'rotRect', 'ellipse', 'step', 'text', 'blur', 'eraser'];
 
@@ -552,19 +552,41 @@ async function send() {
   }
   state.busy = false; refreshUi();
   const url = URL.createObjectURL(file);
+  showSheet('', true, () => URL.revokeObjectURL(url));
+  readySheet(file, url, pdf, note);
+}
+
+/**
+ * WhatsApp, save, share. A web page cannot hand a file to WhatsApp or write to Photos by itself: WhatsApp opens the
+ * Share menu (WhatsApp is in it), and Save to Photos shows the picture to long-press ("Save to Photos"). A PDF is
+ * downloaded, which on the iPhone puts it in Files. Without a Share menu (a computer) the file is downloaded.
+ */
+function readySheet(file, url, pdf, note) {
   const canShare = !!navigator.canShare?.({ files: [file] });
   const preview = pdf
     ? `<div class="pdf-ready">${icon('pdf', 40)}<b>${file.name}</b><span>${t.pageCount(pdf.count)}</span>${note ? `<span>${note}</span>` : ''}</div>`
-    : `<img src="${url}" alt="" style="max-height:34vh;max-width:100%;object-fit:contain;border-radius:12px;margin:0 auto;box-shadow:0 4px 16px rgba(0,0,0,.15)">`;
-  showSheet(`<h2>${pdf ? t.readyPdf : t.ready}</h2>
+    : `<img src="${url}" alt="" class="ready-preview">`;
+  const share = () => navigator.share({ files: [file] }).catch(() => {});
+  swapSheet(`<h2>${pdf ? t.readyPdf : t.ready}</h2>
     ${preview}
-    ${canShare ? `<p>${pdf ? t.shareTipPdf : t.shareTip}</p>` : ''}
-    <div class="buttons">
-      ${canShare ? `<button class="primary" id="shareNow">${icon('send', 20)}<span>${t.shareNow}</span></button>` : ''}
-      <a class="secondary" href="${url}" download="${file.name}">${pdf ? t.downloadPdf : t.download}</a>
+    ${canShare ? `<p>${t.whatsappTip}</p>` : ''}
+    <div class="send-list">
+      ${canShare ? `<button class="whatsapp" id="sendWhatsapp">${icon('whatsapp', 22)}<span>${t.whatsapp}</span></button>` : ''}
+      ${!canShare ? `<a class="secondary" href="${url}" download="${file.name}">${icon('save', 22)}<span>${pdf ? t.downloadPdf : t.download}</span></a>`
+        : pdf ? `<a class="secondary" href="${url}" download="${file.name}">${icon('save', 22)}<span>${t.saveFiles}</span></a>`
+        : `<button class="secondary" id="savePhotos">${icon('gallery', 22)}<span>${t.savePhotos}</span></button>`}
+      ${canShare ? `<button class="secondary" id="shareNow">${icon('share', 22)}<span>${t.share}</span></button>` : ''}
       <button class="secondary" data-close>${t.close}</button>
-    </div>`, true, () => URL.revokeObjectURL(url));
-  if (canShare) $('shareNow').onclick = () => navigator.share({ files: [file] }).catch(() => {});
+    </div>`);
+  if (!canShare) return;
+  $('sendWhatsapp').onclick = share;
+  $('shareNow').onclick = share;
+  if (!pdf) $('savePhotos').onclick = () => {
+    swapSheet(`<h2>${t.savePhotos}</h2><p>${t.savePhotosTip}</p>
+      <img src="${url}" alt="" class="save-photo">
+      <div class="buttons"><button class="secondary" id="photosBack">${t.back}</button><button class="secondary" data-close>${t.close}</button></div>`);
+    $('photosBack').onclick = () => readySheet(file, url, pdf, note);
+  };
 }
 
 // ---------- Leaving ----------
@@ -597,6 +619,8 @@ function showSheet(html, closable = true, onClose = null) {
     pressedBack = false;
   };
 }
+/** Changes what the open sheet shows, keeping its close action (the file stays ready). */
+function swapSheet(html) { $('sheet').firstElementChild.innerHTML = html; }
 function hideSheet() { $('sheet').hidden = true; onSheetClosed?.(); onSheetClosed = null; }
 let toastTimer;
 function toast(msg) {
